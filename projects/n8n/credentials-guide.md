@@ -18,6 +18,14 @@ Free tier API for image/PDF reading (OCR, vision).
 - Get API key at [aistudio.google.com](https://aistudio.google.com)
 - n8n: Credentials → Add → Google Gemini API
 
+### OpenRouter
+
+One key for many models, free ones included. The template workflows (smart-folder2table,
+any-file2json-converter) ship with it so the model is your choice.
+
+- Get API key at [openrouter.ai/keys](https://openrouter.ai/keys)
+- n8n: Credentials → Add → OpenRouter
+
 ---
 
 ## n8n Service Credentials

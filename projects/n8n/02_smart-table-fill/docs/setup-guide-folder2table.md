@@ -24,7 +24,7 @@ Leave every other row empty — the workflow fills them.
 
 1. Download [`smart-folder2table.json`](../workflows/smart-folder2table.json)
 2. In n8n: **Workflows → Import from File** → select the JSON
-3. Open **Convert File to Text** and select **your** imported `any-file2json-converter` in the workflow picker (the id in the file belongs to another instance). If the `extraction` input is blank afterwards, paste it back from the blue sticky behind the node.
+3. Open **Convert File to Text** and select **your** imported `any-file2json-converter` in the workflow picker (the id in the file belongs to another instance). If the `extraction` input is blank afterwards, paste it back from the node's Notes (Settings tab).
 4. **Save**, then **Publish**
 
 ---
@@ -43,7 +43,7 @@ See [credentials-guide.md](../../credentials-guide.md) for details.
 
 ### Step 4: Configure
 
-Open the **Config** node and set:
+Open the **Configure** node and set:
 
 | Field | Where to find it |
 |-------|-----------------|
@@ -51,9 +51,9 @@ Open the **Config** node and set:
 | `spreadsheet_id` | Sheets URL: `docs.google.com/spreadsheets/d/`**`THIS_PART`**`/edit` |
 | `data_sheet_name` | The tab name at the bottom of your sheet. Default `Sheet1`; a German Google account names it `Tabelle1` |
 
-All other Config fields have working defaults.
+All other fields of that node have working defaults.
 
-> **Wrong tab name?** The run fails at **Ensure Headers** with `Unable to parse range: Sheet1!A1`, after it has already created an empty `Description_hig7f6` tab. Delete that tab, fix `data_sheet_name`, and re-run.
+> **Wrong tab name?** The run fails at **Ensure Sheet Headers** with `Unable to parse range: Sheet1!A1`, after it has already created an empty `Description_hig7f6` tab. Delete that tab, fix `data_sheet_name`, and re-run.
 
 ---
 
@@ -78,10 +78,10 @@ One bad file does not stop the other files. It still gets a row, with `source_fi
 **After the last file, the run fails if any file failed**, with a list like
 `2 of 12 files failed. Rerun to retry only those. scan.pdf: failed: converter - …`.
 That is deliberate: a run that ends green is never seen by an error workflow. Set
-`fail_run_on_file_errors` to `false` in **Config** if you would rather it finish green.
+`fail_run_on_file_errors` to `false` in **Configure** if you would rather it finish green.
 Retrying that failed execution from n8n's execution list re-runs only the final check, so start a
 fresh run instead.
 
 > **Resumable:** Re-running skips files whose row does not start with `failed`. A `failed` file is tried again and its row is updated in place, so it never appears twice.
 > If writing to the sheet itself fails (quota, permissions), the run retries 3 times and then stops. Every file written so far is kept; fix the cause and re-run.
-> If you hit LLM rate limits, increase `rate_limit_wait_seconds` in Config and restart.
+> If you hit LLM rate limits, increase `rate_limit_wait_seconds` in **Configure** and restart.

@@ -9,7 +9,7 @@
         -928
       ],
       "id": "4c5644fb-65b1-45e4-a048-d0a30f503b37",
-      "name": "Manual Trigger"
+      "name": "When Clicking Execute"
     },
     {
       "parameters": {
@@ -22,7 +22,7 @@
         -1152
       ],
       "id": "bed55fa5-8542-4f12-b6c8-30a1c51e7d7a",
-      "name": "When Executed by Another Workflow"
+      "name": "When Called by Another Workflow"
     },
     {
       "parameters": {
@@ -117,7 +117,7 @@
         -1152
       ],
       "id": "54a9d8b7-b56b-4de6-9df2-ab48b430debc",
-      "name": "Config"
+      "name": "Configure"
     },
     {
       "parameters": {
@@ -129,7 +129,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -1008,
+        -960,
         -1152
       ],
       "id": "a1f9ce38-aa27-4425-afc8-f07bab9d9b26",
@@ -152,7 +152,7 @@
           "conditions": [
             {
               "id": "schema-exists-condition",
-              "leftValue": "={{ $json.sheets?.some(s => s.properties?.title === $('Config').first().json.schema_sheet_name && s.data?.[0]?.rowData?.length > 1) }}",
+              "leftValue": "={{ $json.sheets?.some(s => s.properties?.title === $('Configure').first().json.schema_sheet_name && s.data?.[0]?.rowData?.length > 1) }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -169,14 +169,14 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        -784,
+        -736,
         -1152
       ]
     },
     {
       "parameters": {
         "promptType": "define",
-        "text": "=You are a database schema expert. Given these column names from a spreadsheet:\n{{ (() => { const config = $('Config').first().json; const sheets = $('Fetch Data and Schema Sheets').first().json.sheets || []; const dataSheet = sheets.find(s => s.properties?.title === config.data_sheet_name); const row0 = dataSheet?.data?.[0]?.rowData?.[0]; return row0 ? (row0.values || []).map(cell => { const uev = cell?.userEnteredValue; if (!uev) return ''; return uev.stringValue ?? uev.numberValue ?? uev.boolValue ?? ''; }) : []; })() }}\n\nGenerate a schema definition for each column. Output a JSON array where each item has:\n- ColumnName: the exact column name (preserve case)\n- Type: one of [str, int, date, list, class]\n- Description: brief description (10 words max) of what this field stores\n- Classes: if Type is \"class\", provide 2-4 comma-separated enum values; otherwise empty string\n\nType guidelines:\n- date: timestamps, birthdays, created_at, updated_at, any date field\n- int: IDs, counts, frequencies, ages, numeric identifiers\n- list: multiple values (emails, phones, jobs, tags, anything plural)\n- class: categorical/status fields (use Classes for enum values)\n- str: everything else (names, addresses, notes, single text values)\n\nIMPORTANT: Output ONLY the JSON array, no explanation.",
+        "text": "=You are a database schema expert. Given these column names from a spreadsheet:\n{{ (() => { const config = $('Configure').first().json; const sheets = $('Fetch Data and Schema Sheets').first().json.sheets || []; const dataSheet = sheets.find(s => s.properties?.title === config.data_sheet_name); const row0 = dataSheet?.data?.[0]?.rowData?.[0]; return row0 ? (row0.values || []).map(cell => { const uev = cell?.userEnteredValue; if (!uev) return ''; return uev.stringValue ?? uev.numberValue ?? uev.boolValue ?? ''; }) : []; })() }}\n\nGenerate a schema definition for each column. Output a JSON array where each item has:\n- ColumnName: the exact column name (preserve case)\n- Type: one of [str, int, date, list, class]\n- Description: brief description (10 words max) of what this field stores\n- Classes: if Type is \"class\", provide 2-4 comma-separated enum values; otherwise empty string\n\nType guidelines:\n- date: timestamps, birthdays, created_at, updated_at, any date field\n- int: IDs, counts, frequencies, ages, numeric identifiers\n- list: multiple values (emails, phones, jobs, tags, anything plural)\n- class: categorical/status fields (use Classes for enum values)\n- str: everything else (names, addresses, notes, single text values)\n\nIMPORTANT: Output ONLY the JSON array, no explanation.",
         "hasOutputParser": true,
         "batching": {}
       },
@@ -185,27 +185,27 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.7,
       "position": [
-        -1056,
+        -1008,
         -912
       ]
     },
     {
       "parameters": {
-        "model": "openai/gpt-oss-120b",
+        "model": "openrouter/free",
         "options": {}
       },
       "id": "e652c6b0-f480-429a-b9bd-0b668e730935",
       "name": "Schema LLM",
-      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        -1056,
+        -960,
         -736
       ],
       "credentials": {
-        "groqApi": {
-          "id": "CREDENTIAL_ID_GROQ",
-          "name": "Groq API"
+        "openRouterApi": {
+          "id": "CREDENTIAL_ID_OPENROUTER",
+          "name": "OpenRouter account"
         }
       }
     },
@@ -219,19 +219,19 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        -912,
+        -816,
         -736
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Config').first().json.spreadsheet_id }}:batchUpdate",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.spreadsheet_id }}:batchUpdate",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleSheetsOAuth2Api",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => { const id = Date.now() % 1000000; const name = $('Config').first().json.schema_sheet_name; const rows = $input.first().json.output; return JSON.stringify({ requests: [{ addSheet: { properties: { sheetId: id, title: name } } }, { updateCells: { rows: [{ values: [\"ColumnName\",\"Type\",\"Description\",\"Classes\"].map(h => ({ userEnteredValue: { stringValue: h } })) }].concat(rows.map(r => ({ values: [\"ColumnName\",\"Type\",\"Description\",\"Classes\"].map(c => ({ userEnteredValue: { stringValue: String(r[c]||\"\") } })) }))), fields: \"userEnteredValue\", start: { sheetId: id, rowIndex: 0, columnIndex: 0 } } }] }); })() }}",
+        "jsonBody": "={{ (() => { const id = Date.now() % 1000000; const name = $('Configure').first().json.schema_sheet_name; const rows = $input.first().json.output; return JSON.stringify({ requests: [{ addSheet: { properties: { sheetId: id, title: name } } }, { updateCells: { rows: [{ values: [\"ColumnName\",\"Type\",\"Description\",\"Classes\"].map(h => ({ userEnteredValue: { stringValue: h } })) }].concat(rows.map(r => ({ values: [\"ColumnName\",\"Type\",\"Description\",\"Classes\"].map(c => ({ userEnteredValue: { stringValue: String(r[c]||\"\") } })) }))), fields: \"userEnteredValue\", start: { sheetId: id, rowIndex: 0, columnIndex: 0 } } }] }); })() }}",
         "options": {}
       },
       "id": "b88ebb72-d331-44a7-87e5-a98d3dcf3e42",
@@ -239,7 +239,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -768,
+        -720,
         -912
       ],
       "credentials": {
@@ -252,22 +252,22 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Config').first().json.spreadsheet_id }}/values:batchUpdate",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.spreadsheet_id }}/values:batchUpdate",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleSheetsOAuth2Api",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => { const config = $('Config').first().json; const sheets = $('Fetch Data and Schema Sheets').first().json.sheets || []; const dataSheet = sheets.find(s => s.properties?.title === config.data_sheet_name); const row0 = dataSheet?.data?.[0]?.rowData?.[0]; const headers = row0 ? (row0.values || []).map(cell => { const uev = cell?.userEnteredValue; if (!uev) return ''; return uev.stringValue ?? uev.numberValue ?? uev.boolValue ?? ''; }) : []; const colLetter = (n) => { let s = ''; n++; while (n > 0) { n--; s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26); } return s; }; const sheetName = config.data_sheet_name; const required = ['source_file', 'Text_to_interpret', 'extraction_status']; const missing = required.filter(h => !headers.includes(h)); const data = missing.map((h, i) => ({ range: sheetName + '!' + colLetter(headers.length + i) + '1', values: [[h]] })); return JSON.stringify({ valueInputOption: 'RAW', data }); })() }}",
+        "jsonBody": "={{ (() => { const config = $('Configure').first().json; const sheets = $('Fetch Data and Schema Sheets').first().json.sheets || []; const dataSheet = sheets.find(s => s.properties?.title === config.data_sheet_name); const row0 = dataSheet?.data?.[0]?.rowData?.[0]; const headers = row0 ? (row0.values || []).map(cell => { const uev = cell?.userEnteredValue; if (!uev) return ''; return uev.stringValue ?? uev.numberValue ?? uev.boolValue ?? ''; }) : []; const colLetter = (n) => { let s = ''; n++; while (n > 0) { n--; s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26); } return s; }; const sheetName = config.data_sheet_name; const required = ['source_file', 'Text_to_interpret', 'extraction_status']; const missing = required.filter(h => !headers.includes(h)); const data = missing.map((h, i) => ({ range: sheetName + '!' + colLetter(headers.length + i) + '1', values: [[h]] })); return JSON.stringify({ valueInputOption: 'RAW', data }); })() }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -528,
+        -480,
         -1152
       ],
       "id": "085413c5-74c1-4604-9f5d-3753431e080e",
-      "name": "Ensure Headers",
+      "name": "Ensure Sheet Headers",
       "notes": "folder2table-only; no equivalent in smart-table-fill. Adds source_file, Text_to_interpret, extraction_status if missing",
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -283,7 +283,7 @@
         "filter": {
           "folderId": {
             "__rl": true,
-            "value": "={{ $('Config').first().json.folder_id || 'ERROR_config_EMPTY_FOLDER_ID' }}",
+            "value": "={{ $('Configure').first().json.folder_id || 'ERROR_config_EMPTY_FOLDER_ID' }}",
             "mode": "id"
           },
           "whatToSearch": "files"
@@ -293,11 +293,11 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        -304,
+        -256,
         -1152
       ],
       "id": "fp-list-drive-files",
-      "name": "List Drive Files",
+      "name": "Retrieve Drive Files",
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "CREDENTIAL_ID_GOOGLE_DRIVE",
@@ -307,12 +307,12 @@
     },
     {
       "parameters": {
-        "jsCode": "const config = $('Config').first().json;\nconst batchResponse = $('Fetch Data and Schema Sheets').first().json;\nconst sheets = batchResponse.sheets || [];\n\nconst extractValues = (rowData) => {\n  if (!rowData) return [];\n  return rowData.map(row =>\n    (row.values || []).map(cell => {\n      const uev = cell?.userEnteredValue;\n      if (!uev) return '';\n      return uev.stringValue ?? uev.numberValue ?? uev.boolValue ?? '';\n    })\n  );\n};\n\nconst schemaSheet = sheets.find(s => s.properties?.title === config.schema_sheet_name);\nconst schemaValues = schemaSheet ? extractValues(schemaSheet.data?.[0]?.rowData) : [];\nconst dataSheet = sheets.find(s => s.properties?.title === config.data_sheet_name);\nconst dataValues = dataSheet ? extractValues(dataSheet.data?.[0]?.rowData) : [];\n\n// Try to get schema from multiple sources\nlet schemaRows = [];\n\n// Source 1: If schema was just created via LLM, use that output\ntry {\n  const llmOutput = $('Generate Schema with LLM').first().json.output;\n  if (Array.isArray(llmOutput) && llmOutput.length > 0) {\n    schemaRows = llmOutput;\n  }\n} catch (e) {\n  // LLM path not taken, try sheet data\n}\n\n// Source 2: If schema exists in sheet, parse from raw response\nif (schemaRows.length === 0) {\n  const schemaHeaders = schemaValues[0] || [];\n  schemaRows = schemaValues.slice(1).map(row => {\n    const obj = {};\n    schemaHeaders.forEach((h, i) => obj[h] = row[i] || '');\n    return obj;\n  });\n}\n\n// Get data sheet info for filtering already-processed files\nconst dataHeaders = dataValues[0] || [];\nconst dataRows = dataValues.slice(1).map(row => {\n  const obj = {};\n  dataHeaders.forEach((h, i) => obj[h] = row[i] || '');\n  return obj;\n});\n\nconst driveFiles = $input.all();\n\n// Build extraction object from schema\nconst internalFields = ['source_file', 'text_to_interpret', 'extraction_status', 'row_number'];\nconst userColumns = schemaRows.filter(row => {\n  const name = (row.ColumnName || '').trim();\n  return name && !internalFields.includes(name.toLowerCase());\n});\n\n// Validate: class columns must have Classes defined\nfor (const row of userColumns) {\n  if (row.Type === 'class') {\n    const vals = (row.Classes || '').split(',').map(s => s.trim()).filter(Boolean);\n    if (vals.length === 0) {\n      throw new Error(\n        `Schema error in schema sheet (${config.schema_sheet_name}): column \"${row.ColumnName}\" has Type \"class\" but the \"Classes\" column is empty. ` +\n        `Fix: add comma-separated values to the \"Classes\" column for \"${row.ColumnName}\".`\n      );\n    }\n  }\n}\n\nlet extraction = {};\nif (userColumns.length > 0) {\n  const focus_fields = userColumns.map(r => r.ColumnName);\n  const field_schemas = userColumns.map(r => ({\n    name: r.ColumnName,\n    type: r.Type || 'str',\n    description: r.Description || '',\n    classes: r.Classes || ''\n  }));\n  \n  const instructionLines = userColumns.map(r => {\n    const name = r.ColumnName;\n    const type = r.Type || 'str';\n    const desc = r.Description || '';\n    const classes = r.Classes || '';\n    let line = `- ${name}`;\n    if (type === 'class' && classes) line += ` (enum: ${classes})`;\n    else if (type === 'list') line += ` (array)`;\n    else if (type === 'date') line += ` (date)`;\n    else if (type === 'int') line += ` (number)`;\n    if (desc) line += `: ${desc}`;\n    return line;\n  });\n  \n  extraction = {\n    type: 'document_analysis',\n    focus_fields,\n    field_schemas,\n    instructions: `Extract ALL visible information from the document. Additionally, PRIORITIZE these fields (use these exact key names if the information is present):\\n${instructionLines.join('\\n')}\\n\\nInclude any other relevant information you observe (logos, text, context, etc.).`\n  };\n}\n\n// Filter out already-processed files (resumability).\n// A row whose extraction_status starts with \"failed\" does not count as done:\n// that file is tried again, and Write Extracted Row updates its row in place.\nconst col = config.source_file_column;\nconst done = new Set();\nfor (const r of dataRows) {\n  const val = (r[col] || '').trim().toLowerCase();\n  if (!val) continue;\n  if (!String(r.extraction_status || '').toLowerCase().startsWith('failed')) done.add(val);\n}\n\nlet filtered = driveFiles.filter(f => {\n  const name = (f.json.name || '').trim().toLowerCase();\n  return name && !done.has(name);\n});\n\n// Include filter: if not \"all\", only keep files in the list\nconst includeRaw = (config.file_include || 'all').trim();\nif (includeRaw.toLowerCase() !== 'all') {\n  const includeSet = new Set(\n    includeRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)\n  );\n  filtered = filtered.filter(f =>\n    includeSet.has((f.json.name || '').trim().toLowerCase())\n  );\n}\n\n// Exclude filter: remove files in the list\nconst excludeRaw = (config.file_exclude || '').trim();\nif (excludeRaw) {\n  const excludeSet = new Set(\n    excludeRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)\n  );\n  filtered = filtered.filter(f =>\n    !excludeSet.has((f.json.name || '').trim().toLowerCase())\n  );\n}\n\n// Limit: cap the number of files to process\nconst fileLimit = config.file_limit;\nif (fileLimit != null && fileLimit > 0) {\n  filtered = filtered.slice(0, fileLimit);\n}\n\n// Size filter: skip files exceeding max_file_size_mb\nconst maxSizeMB = config.max_file_size_mb;\nif (maxSizeMB != null && maxSizeMB > 0) {\n  const maxBytes = maxSizeMB * 1024 * 1024;\n  filtered = filtered.filter(f => {\n    const sizeBytes = parseInt(f.json.size || '0', 10);\n    return sizeBytes <= maxBytes;\n  });\n}\n\nreturn filtered.map(f => ({ json: { ...f.json, _extraction: extraction } }));"
+        "jsCode": "const config = $('Configure').first().json;\nconst batchResponse = $('Fetch Data and Schema Sheets').first().json;\nconst sheets = batchResponse.sheets || [];\n\nconst extractValues = (rowData) => {\n  if (!rowData) return [];\n  return rowData.map(row =>\n    (row.values || []).map(cell => {\n      const uev = cell?.userEnteredValue;\n      if (!uev) return '';\n      return uev.stringValue ?? uev.numberValue ?? uev.boolValue ?? '';\n    })\n  );\n};\n\nconst schemaSheet = sheets.find(s => s.properties?.title === config.schema_sheet_name);\nconst schemaValues = schemaSheet ? extractValues(schemaSheet.data?.[0]?.rowData) : [];\nconst dataSheet = sheets.find(s => s.properties?.title === config.data_sheet_name);\nconst dataValues = dataSheet ? extractValues(dataSheet.data?.[0]?.rowData) : [];\n\n// Try to get schema from multiple sources\nlet schemaRows = [];\n\n// Source 1: If schema was just created via LLM, use that output\ntry {\n  const llmOutput = $('Generate Schema with LLM').first().json.output;\n  if (Array.isArray(llmOutput) && llmOutput.length > 0) {\n    schemaRows = llmOutput;\n  }\n} catch (e) {\n  // LLM path not taken, try sheet data\n}\n\n// Source 2: If schema exists in sheet, parse from raw response\nif (schemaRows.length === 0) {\n  const schemaHeaders = schemaValues[0] || [];\n  schemaRows = schemaValues.slice(1).map(row => {\n    const obj = {};\n    schemaHeaders.forEach((h, i) => obj[h] = row[i] || '');\n    return obj;\n  });\n}\n\n// Get data sheet info for filtering already-processed files\nconst dataHeaders = dataValues[0] || [];\nconst dataRows = dataValues.slice(1).map(row => {\n  const obj = {};\n  dataHeaders.forEach((h, i) => obj[h] = row[i] || '');\n  return obj;\n});\n\nconst driveFiles = $input.all();\n\n// Build extraction object from schema\nconst internalFields = ['source_file', 'text_to_interpret', 'extraction_status', 'row_number'];\nconst userColumns = schemaRows.filter(row => {\n  const name = (row.ColumnName || '').trim();\n  return name && !internalFields.includes(name.toLowerCase());\n});\n\n// Validate: class columns must have Classes defined\nfor (const row of userColumns) {\n  if (row.Type === 'class') {\n    const vals = (row.Classes || '').split(',').map(s => s.trim()).filter(Boolean);\n    if (vals.length === 0) {\n      throw new Error(\n        `Schema error in schema sheet (${config.schema_sheet_name}): column \"${row.ColumnName}\" has Type \"class\" but the \"Classes\" column is empty. ` +\n        `Fix: add comma-separated values to the \"Classes\" column for \"${row.ColumnName}\".`\n      );\n    }\n  }\n}\n\nlet extraction = {};\nif (userColumns.length > 0) {\n  const focus_fields = userColumns.map(r => r.ColumnName);\n  const field_schemas = userColumns.map(r => ({\n    name: r.ColumnName,\n    type: r.Type || 'str',\n    description: r.Description || '',\n    classes: r.Classes || ''\n  }));\n  \n  const instructionLines = userColumns.map(r => {\n    const name = r.ColumnName;\n    const type = r.Type || 'str';\n    const desc = r.Description || '';\n    const classes = r.Classes || '';\n    let line = `- ${name}`;\n    if (type === 'class' && classes) line += ` (enum: ${classes})`;\n    else if (type === 'list') line += ` (array)`;\n    else if (type === 'date') line += ` (date)`;\n    else if (type === 'int') line += ` (number)`;\n    if (desc) line += `: ${desc}`;\n    return line;\n  });\n  \n  extraction = {\n    type: 'document_analysis',\n    focus_fields,\n    field_schemas,\n    instructions: `Extract ALL visible information from the document. Additionally, PRIORITIZE these fields (use these exact key names if the information is present):\\n${instructionLines.join('\\n')}\\n\\nInclude any other relevant information you observe (logos, text, context, etc.).`\n  };\n}\n\n// Filter out already-processed files (resumability).\n// A row whose extraction_status starts with \"failed\" does not count as done:\n// that file is tried again, and Write Extracted Row updates its row in place.\nconst col = config.source_file_column;\nconst done = new Set();\nfor (const r of dataRows) {\n  const val = (r[col] || '').trim().toLowerCase();\n  if (!val) continue;\n  if (!String(r.extraction_status || '').toLowerCase().startsWith('failed')) done.add(val);\n}\n\nlet filtered = driveFiles.filter(f => {\n  const name = (f.json.name || '').trim().toLowerCase();\n  return name && !done.has(name);\n});\n\n// Include filter: if not \"all\", only keep files in the list\nconst includeRaw = (config.file_include || 'all').trim();\nif (includeRaw.toLowerCase() !== 'all') {\n  const includeSet = new Set(\n    includeRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)\n  );\n  filtered = filtered.filter(f =>\n    includeSet.has((f.json.name || '').trim().toLowerCase())\n  );\n}\n\n// Exclude filter: remove files in the list\nconst excludeRaw = (config.file_exclude || '').trim();\nif (excludeRaw) {\n  const excludeSet = new Set(\n    excludeRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)\n  );\n  filtered = filtered.filter(f =>\n    !excludeSet.has((f.json.name || '').trim().toLowerCase())\n  );\n}\n\n// Limit: cap the number of files to process\nconst fileLimit = config.file_limit;\nif (fileLimit != null && fileLimit > 0) {\n  filtered = filtered.slice(0, fileLimit);\n}\n\n// Size filter: skip files exceeding max_file_size_mb\nconst maxSizeMB = config.max_file_size_mb;\nif (maxSizeMB != null && maxSizeMB > 0) {\n  const maxBytes = maxSizeMB * 1024 * 1024;\n  filtered = filtered.filter(f => {\n    const sizeBytes = parseInt(f.json.size || '0', 10);\n    return sizeBytes <= maxBytes;\n  });\n}\n\nreturn filtered.map(f => ({ json: { ...f.json, _extraction: extraction } }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -80,
+        -32,
         -1152
       ],
       "id": "fp-prepare-and-filter",
@@ -325,7 +325,7 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        128,
+        192,
         -1152
       ],
       "id": "fp-loop",
@@ -344,11 +344,11 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        352,
+        464,
         -1136
       ],
       "id": "fp-download-file",
-      "name": "Download File",
+      "name": "Fetch File from Drive",
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "CREDENTIAL_ID_GOOGLE_DRIVE",
@@ -362,40 +362,42 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first();\nconst config = $('Config').first().json;\nconst batchSize = config.batch_size || 10;\nconst extraction = $('Build Output Schema and Filter').first().json._extraction || {};\nconst fieldSchemas = extraction.field_schemas || [];\n\n// No batching needed — pass through unchanged\nif (fieldSchemas.length <= batchSize) {\n  return [{ json: { ...item.json, _extraction: extraction }, binary: item.binary }];\n}\n\n// Split field_schemas into batches, rebuild extraction per batch\nconst batches = [];\nfor (let i = 0; i < fieldSchemas.length; i += batchSize) {\n  const batchSchemas = fieldSchemas.slice(i, i + batchSize);\n  const instructionLines = batchSchemas.map(r => {\n    const name = r.name;\n    const type = r.type || 'str';\n    const desc = r.description || '';\n    const classes = r.classes || '';\n    let line = `- ${name}`;\n    if (type === 'class' && classes) line += ` (enum: ${classes})`;\n    else if (type === 'list') line += ` (array)`;\n    else if (type === 'date') line += ` (date)`;\n    else if (type === 'int') line += ` (number)`;\n    if (desc) line += `: ${desc}`;\n    return line;\n  });\n  batches.push({\n    type: extraction.type || 'document_analysis',\n    focus_fields: batchSchemas.map(s => s.name),\n    field_schemas: batchSchemas,\n    instructions: `Extract ALL visible information from the document. Additionally, PRIORITIZE these fields (use these exact key names if the information is present):\\n${instructionLines.join('\\n')}\\n\\nInclude any other relevant information you observe (logos, text, context, etc.).`\n  });\n}\n\nreturn batches.map(batch => ({\n  json: { ...item.json, _extraction: batch },\n  binary: item.binary\n}));"
+        "jsCode": "const item = $input.first();\nconst config = $('Configure').first().json;\nconst batchSize = config.batch_size || 10;\nconst extraction = $('Build Output Schema and Filter').first().json._extraction || {};\nconst fieldSchemas = extraction.field_schemas || [];\n\n// No batching needed — pass through unchanged\nif (fieldSchemas.length <= batchSize) {\n  return [{ json: { ...item.json, _extraction: extraction }, binary: item.binary }];\n}\n\n// Split field_schemas into batches, rebuild extraction per batch\nconst batches = [];\nfor (let i = 0; i < fieldSchemas.length; i += batchSize) {\n  const batchSchemas = fieldSchemas.slice(i, i + batchSize);\n  const instructionLines = batchSchemas.map(r => {\n    const name = r.name;\n    const type = r.type || 'str';\n    const desc = r.description || '';\n    const classes = r.classes || '';\n    let line = `- ${name}`;\n    if (type === 'class' && classes) line += ` (enum: ${classes})`;\n    else if (type === 'list') line += ` (array)`;\n    else if (type === 'date') line += ` (date)`;\n    else if (type === 'int') line += ` (number)`;\n    if (desc) line += `: ${desc}`;\n    return line;\n  });\n  batches.push({\n    type: extraction.type || 'document_analysis',\n    focus_fields: batchSchemas.map(s => s.name),\n    field_schemas: batchSchemas,\n    instructions: `Extract ALL visible information from the document. Additionally, PRIORITIZE these fields (use these exact key names if the information is present):\\n${instructionLines.join('\\n')}\\n\\nInclude any other relevant information you observe (logos, text, context, etc.).`\n  });\n}\n\nreturn batches.map(batch => ({\n  json: { ...item.json, _extraction: batch },\n  binary: item.binary\n}));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -528,
-        -848
+        -256,
+        -640
       ],
       "id": "fp-convert-file",
       "name": "Expand Batches"
     },
     {
       "parameters": {
-        "amount": "={{ $('Loop Over Files').context['currentRunIndex'] === 0 ? 0 : ($('Config').first().json.rate_limit_wait_seconds || 0) }}"
+        "amount": "={{ $('Loop Over Files').context['currentRunIndex'] === 0 ? 0 : ($('Configure').first().json.rate_limit_wait_seconds || 0) }}"
       },
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        -80,
-        -848
+        192,
+        -640
       ],
       "id": "fp-rate-limit-wait",
-      "name": "Rate Limit Wait",
-      "webhookId": "642c7d2a-ccb7-4c2b-9279-9834b7260f03"
+      "name": "Wait for Rate Limit",
+      "webhookId": "642c7d2a-ccb7-4c2b-9279-9834b7260f03",
+      "notes": "Rate limits: raise `rate_limit_wait_seconds`, or let an error workflow restart this run with a higher wait. Example: https://github.com/runfish5/micro-services/blob/main/projects/n8n/10_error-handler/workflows/mainflow.md#execute-workflow-retry-no-sheet-storage",
+      "notesInFlow": false
     },
     {
       "parameters": {
-        "jsCode": "// One row per file, always. A file that fails still gets a row, so the loop\n// keeps going and the failure is visible in the sheet. The next run retries it.\nconst idx = $('Loop Over Files').context['currentRunIndex'] ?? 0;\nconst listed = $('Build Output Schema and Filter').all()[idx]?.json || {};\nlet fileName = listed.name;\nif (!fileName) {\n  try { fileName = $('Download File').first().json.name; } catch (e) {}\n}\nfileName = fileName || 'unknown';\n\nconst outputs = $input.all();\nconst errorText = (e) => typeof e === 'string' ? e : (e?.message || JSON.stringify(e));\nconst stage = $prevNode.name === 'Download File' ? 'download' : 'conversion';\n\nlet failure = '';\nconst errored = outputs.find(o => o.json?.error && !o.json?.status);\nconst unsupported = outputs.find(o => o.json?.status === 'unsupported');\nif (stage === 'download') {\n  // Only the Download File error output leads here directly.\n  failure = `failed: download - ${errored ? errorText(errored.json.error) : 'no error detail returned'}`;\n} else if (errored) {\n  // The converter failed on this file (or could not be called). n8n's own message follows.\n  failure = `failed: converter - ${errorText(errored.json.error)}`;\n} else if (unsupported) {\n  // Not retried and does not fail the run: retrying cannot change the file type.\n  failure = `skipped: unsupported file type (${unsupported.json.error?.mimeType || 'unknown type'})`;\n}\n\n// Merge all batch outputs into one object\nconst merged = {};\nlet lastRawText = '';\nlet parsedFields = false;\nif (!failure) {\n  for (const output of outputs) {\n    const converterOutput = output.json;\n    const rawText = converterOutput?.data?.text || converterOutput?.text || '';\n    if (!rawText.trim()) continue;\n    lastRawText = rawText;\n    try {\n      let parsed = JSON.parse(rawText);\n      if (Array.isArray(parsed)) parsed = parsed[0] || {};\n      if (typeof parsed === 'object' && parsed !== null) {\n        Object.assign(merged, parsed);\n        parsedFields = true;\n      }\n    } catch (e) {\n      // not JSON: the text itself is kept in Text_to_interpret below\n    }\n  }\n  if (!lastRawText.trim()) failure = 'failed: conversion - converter returned no text';\n}\n\nlet rowData;\nif (failure) {\n  // Leave the user's columns empty rather than guess at them.\n  rowData = { source_file: fileName, extraction_status: failure.slice(0, 500) };\n} else {\n  rowData = {\n    ...merged,\n    source_file: fileName,\n    Text_to_interpret: lastRawText,\n    extraction_status: parsedFields ? 'ok' : 'ok: text only, no fields parsed',\n  };\n  delete rowData.content_class;\n  delete rowData.class_confidence;\n  delete rowData.confidence;\n}\n\n\nreturn [{ json: rowData }];"
+        "jsCode": "// One row per file, always. A file that fails still gets a row, so the loop\n// keeps going and the failure is visible in the sheet. The next run retries it.\nconst idx = $('Loop Over Files').context['currentRunIndex'] ?? 0;\nconst listed = $('Build Output Schema and Filter').all()[idx]?.json || {};\nlet fileName = listed.name;\nif (!fileName) {\n  try { fileName = $('Fetch File from Drive').first().json.name; } catch (e) {}\n}\nfileName = fileName || 'unknown';\n\nconst outputs = $input.all();\nconst errorText = (e) => typeof e === 'string' ? e : (e?.message || JSON.stringify(e));\nconst stage = $prevNode.name === 'Fetch File from Drive' ? 'download' : 'conversion';\n\nlet failure = '';\nconst errored = outputs.find(o => o.json?.error && !o.json?.status);\nconst unsupported = outputs.find(o => o.json?.status === 'unsupported');\nif (stage === 'download') {\n  // Only the Fetch File from Drive error output leads here directly.\n  failure = `failed: download - ${errored ? errorText(errored.json.error) : 'no error detail returned'}`;\n} else if (errored) {\n  // The converter failed on this file (or could not be called). n8n's own message follows.\n  failure = `failed: converter - ${errorText(errored.json.error)}`;\n} else if (unsupported) {\n  // Not retried and does not fail the run: retrying cannot change the file type.\n  failure = `skipped: unsupported file type (${unsupported.json.error?.mimeType || 'unknown type'})`;\n}\n\n// Merge all batch outputs into one object\nconst merged = {};\nlet lastRawText = '';\nlet parsedFields = false;\nif (!failure) {\n  for (const output of outputs) {\n    const converterOutput = output.json;\n    const rawText = converterOutput?.data?.text || converterOutput?.text || '';\n    if (!rawText.trim()) continue;\n    lastRawText = rawText;\n    try {\n      let parsed = JSON.parse(rawText);\n      if (Array.isArray(parsed)) parsed = parsed[0] || {};\n      if (typeof parsed === 'object' && parsed !== null) {\n        Object.assign(merged, parsed);\n        parsedFields = true;\n      }\n    } catch (e) {\n      // not JSON: the text itself is kept in Text_to_interpret below\n    }\n  }\n  if (!lastRawText.trim()) failure = 'failed: conversion - converter returned no text';\n}\n\nlet rowData;\nif (failure) {\n  // Leave the user's columns empty rather than guess at them.\n  rowData = { source_file: fileName, extraction_status: failure.slice(0, 500) };\n} else {\n  rowData = {\n    ...merged,\n    source_file: fileName,\n    Text_to_interpret: lastRawText,\n    extraction_status: parsedFields ? 'ok' : 'ok: text only, no fields parsed',\n  };\n  delete rowData.content_class;\n  delete rowData.class_confidence;\n  delete rowData.confidence;\n}\n\n\nreturn [{ json: rowData }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        144,
-        -848
+        416,
+        -592
       ],
       "id": "fp-prepare-write-data",
       "name": "Prepare Write Data"
@@ -405,12 +407,12 @@
         "operation": "appendOrUpdate",
         "documentId": {
           "__rl": true,
-          "value": "={{ $('Config').first().json.spreadsheet_id }}",
+          "value": "={{ $('Configure').first().json.spreadsheet_id }}",
           "mode": "id"
         },
         "sheetName": {
           "__rl": true,
-          "value": "={{ $('Config').first().json.data_sheet_name }}",
+          "value": "={{ $('Configure').first().json.data_sheet_name }}",
           "mode": "name"
         },
         "columns": {
@@ -446,8 +448,8 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4,
       "position": [
-        368,
-        -848
+        640,
+        -592
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -485,149 +487,135 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        -304,
-        -848
+        -32,
+        -640
       ],
       "id": "c73c8a27-0976-4471-a25f-a23add508009",
       "name": "Convert File to Text",
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "notes": "extraction: {{ $json._extraction || $('Build Output Schema and Filter').first().json._extraction || {} }}",
+      "notesInFlow": false
     },
     {
       "parameters": {
-        "content": "## Extract data from a Drive folder into Google Sheets\n\nTurn a folder of invoices, receipts, CVs or scans into a table: one row per file, filled into the columns you already have.\n\n### How it works\n1. Reads your sheet's header row and, on first run, has an LLM draft a schema sheet describing each column.\n2. Lists the Drive folder and skips files already written successfully, so a rerun resumes where the last one stopped.\n3. Downloads each file and sends it to the any-file2json-converter sub-workflow (PDF, images, Office, CSV, JSON, text).\n4. Writes one row per file, matched to your column names.\n5. A file that fails still gets a row, with `extraction_status` giving the reason. After the last file the run fails with that list, so your error workflow sees it. The next run retries only those files.\n\n### Setup steps\n- [ ] Import and publish [any-file2json-converter](https://github.com/runfish5/micro-services/blob/main/projects/n8n/03_any-file2json-converter/workflows/any-file2json-converter.json) first\n- [ ] Create a Google Sheet whose header row names the fields you want (e.g. Date, Amount, Vendor)\n- [ ] Connect Google Drive and Google Sheets OAuth2 credentials\n- [ ] Connect an LLM credential to **Schema LLM**\n- [ ] Set `folder_id` and `spreadsheet_id` in **Config**\n- [ ] Re-select your converter in **Convert File to Text**\n\n### Customization\n- Edit the schema sheet to change a column's type, description or allowed values.\n- `file_include`, `file_exclude`, `file_limit` and `max_file_size_mb` in **Config** narrow a run.\n- Hitting LLM rate limits? Raise `rate_limit_wait_seconds`. The rerun skips finished files.\n\n[Full setup guide](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/docs/setup-guide-folder2table.md) · [Project page](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/README.md) · Text instead of files? [smart-table-fill](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/workflows/smart-table-fill.n8n.json)",
-        "height": 816,
-        "width": 472
+        "content": "## Extract data from a Drive folder into Google Sheets\n\nTurn a folder of invoices, receipts, CVs or scans into a table: one row per file, filled into the columns you already have.\n\n### How it works\n1. Reads your sheet's header row and, on first run, has an LLM draft a schema sheet describing each column.\n2. Lists the Drive folder and skips files already written successfully, so a rerun resumes where the last one stopped.\n3. Downloads each file and sends it to the any-file2json-converter sub-workflow (PDF, images, Office, CSV, JSON, text).\n4. Writes one row per file, matched to your column names.\n5. A file that fails still gets a row, with `extraction_status` giving the reason. After the last file the run fails with that list, so your error workflow sees it. The next run retries only those files.\n\n### Setup steps\n- [ ] Import and publish [any-file2json-converter](https://github.com/runfish5/micro-services/blob/main/projects/n8n/03_any-file2json-converter/workflows/any-file2json-converter.json) first\n- [ ] Create a Google Sheet whose header row names the fields you want (e.g. Date, Amount, Vendor)\n- [ ] Connect Google Drive and Google Sheets OAuth2 credentials\n- [ ] Connect an LLM credential to **Schema LLM**\n- [ ] Set `folder_id` and `spreadsheet_id` in **Configure**\n- [ ] Re-select your converter in **Convert File to Text**\n\n### Customization\n- Edit the schema sheet to change a column's type, description or allowed values.\n- `file_include`, `file_exclude`, `file_limit` and `max_file_size_mb` in **Configure** narrow a run.\n- Hitting LLM rate limits? Raise `rate_limit_wait_seconds`. The rerun skips finished files.\n\n[Full setup guide](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/docs/setup-guide-folder2table.md) · [Project page](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/README.md) · Text instead of files? [smart-table-fill](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/workflows/smart-table-fill.n8n.json)",
+        "height": 1000,
+        "width": 480
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -1968,
-        -1328
+        -2080,
+        -1504
       ],
       "id": "dce281e5-995a-590f-9a98-c5f6e5b06c79",
       "name": "Sticky Note - Overview"
     },
     {
       "parameters": {
-        "content": "## After import\nSet `folder_id`, `spreadsheet_id` and `data_sheet_name` (your tab's name) here. Every other field has a working default.",
-        "height": 304,
-        "width": 208,
+        "content": "**After import:** set `folder_id`, `spreadsheet_id` and `data_sheet_name` here.",
+        "height": 300,
+        "width": 200,
         "color": 3
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -1280,
-        -1328
+        -1290,
+        -1302
       ],
       "id": "eabb921b-132c-58c3-ab50-50f97dd6c5b2",
       "name": "Sticky Note - Config Warning"
     },
     {
       "parameters": {
-        "content": "## Build the extraction schema\nReads your sheet headers. On first run an LLM writes a schema sheet (type, description, allowed values per column). Edit it to steer extraction.",
+        "content": "## Schema setup flow\n\nFetches the sheet headers and the schema tab. If no schema exists, an LLM drafts one (type, description, allowed values per column) and writes it to a new sheet. Edit it to steer extraction. Then ensures the helper columns are present.",
         "height": 720,
-        "width": 464,
+        "width": 720,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -1088,
-        -1328
+        -1056,
+        -1312
       ],
       "id": "febc8e92-e657-5421-be02-9bfb46cc4ce7",
       "name": "Sticky Note - Schema"
     },
     {
       "parameters": {
-        "content": "## Pick files to process\nAdds missing helper columns, lists the folder and skips files already written successfully.",
-        "height": 304,
-        "width": 400,
+        "content": "## Discover and filter files\n\nLists the files in the Drive folder, builds the extraction schema, and skips files already written successfully, so a rerun resumes where the last one stopped.",
+        "height": 496,
+        "width": 416,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -560,
-        -1328
+        -304,
+        -1488
       ],
       "id": "25073747-63cf-56ed-8d85-4d7f55cf3a24",
       "name": "Sticky Note - Pick Files"
     },
     {
       "parameters": {
-        "content": "## Stops here?\nA `class` column has an empty `Classes` cell in the schema sheet. Add comma-separated values, or change its Type to `str`.",
-        "height": 304,
-        "width": 208,
+        "content": "**Stops here?** A `class` column has an empty `Classes` cell in the schema sheet.",
+        "height": 300,
+        "width": 200,
         "color": 3
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -128,
-        -1328
+        -90,
+        -1302
       ],
       "id": "b174ff11-c1f6-506c-ab04-f25f8dfbe6fe",
       "name": "Sticky Note - Class Guard"
     },
     {
       "parameters": {
-        "content": "## Inputs\nextraction:\n`{{ $json._extraction || $('Build Output Schema and Filter').first().json._extraction || {} }}`",
-        "height": 80,
-        "width": 150,
-        "color": 5
-      },
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -332,
-        -880
-      ],
-      "id": "7fa8078a-d68c-596f-ae88-af8532666d64",
-      "name": "Sticky Note - Converter Inputs"
-    },
-    {
-      "parameters": {
-        "content": "## After import\nSelect **your** imported [converter](https://github.com/runfish5/micro-services/blob/main/projects/n8n/03_any-file2json-converter/workflows/any-file2json-converter.json) here. If `extraction` is blank, restore it from the blue note.",
-        "height": 272,
-        "width": 240,
+        "content": "**After import:** select **your** converter here. `extraction` blank? See Notes.",
+        "height": 300,
+        "width": 200,
         "color": 3
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -368,
-        -976
+        -90,
+        -790
       ],
       "id": "8148375f-bc49-595f-a6fe-65835c82d2bb",
       "name": "Sticky Note - Converter Warning"
     },
     {
       "parameters": {
-        "content": "## Write one row per file\nParses the converter output into your columns. A failed file still gets a row with `extraction_status` ([what each value means](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/docs/setup-guide-folder2table.md#when-a-file-fails)).",
-        "height": 272,
-        "width": 400,
+        "content": "## Prepare and write row\n\nParses the converter output into your columns and appends or updates one row per file, matched on `source_file`. A failed file still gets a row with `extraction_status` ([what each value means](https://github.com/runfish5/micro-services/blob/main/projects/n8n/02_smart-table-fill/docs/setup-guide-folder2table.md#when-a-file-fails)).",
+        "height": 496,
+        "width": 416,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        112,
-        -976
+        368,
+        -928
       ],
       "id": "fcd8364c-950f-5e9b-8b06-3d7f8c96e7b0",
       "name": "Sticky Note - Write"
     },
     {
       "parameters": {
-        "jsCode": "// Runs once, after the last file. Failed files already have their row in the\n// sheet; this makes the run itself say so. Without it the execution ends green,\n// and an error workflow (FailedItems, resolver, alerts) never hears about it.\nconst rows = [];\nfor (let run = 0; ; run++) {\n  let items;\n  try { items = $('Prepare Write Data').all(0, run); } catch (e) { break; }\n  if (!items.length) break;\n  rows.push(...items.map(i => i.json));\n}\nconst failed = rows.filter(r => String(r.extraction_status || '').startsWith('failed'));\nconst summary = { files: rows.length, ok: rows.length - failed.length, failed: failed.length };\n\nif (failed.length && $('Config').first().json.fail_run_on_file_errors) {\n  const list = failed.slice(0, 5).map(r => `${r.source_file}: ${r.extraction_status}`).join(' | ');\n  const more = failed.length > 5 ? ` | and ${failed.length - 5} more` : '';\n  throw new Error(`${failed.length} of ${rows.length} files failed. Rerun to retry only those. ${list}${more}`);\n}\nreturn [{ json: summary }];"
+        "jsCode": "// Runs once, after the last file. Failed files already have their row in the\n// sheet; this makes the run itself say so. Without it the execution ends green,\n// and an error workflow (FailedItems, resolver, alerts) never hears about it.\nconst rows = [];\nfor (let run = 0; ; run++) {\n  let items;\n  try { items = $('Prepare Write Data').all(0, run); } catch (e) { break; }\n  if (!items.length) break;\n  rows.push(...items.map(i => i.json));\n}\nconst failed = rows.filter(r => String(r.extraction_status || '').startsWith('failed'));\nconst summary = { files: rows.length, ok: rows.length - failed.length, failed: failed.length };\n\nif (failed.length && $('Configure').first().json.fail_run_on_file_errors) {\n  const list = failed.slice(0, 5).map(r => `${r.source_file}: ${r.extraction_status}`).join(' | ');\n  const more = failed.length > 5 ? ` | and ${failed.length - 5} more` : '';\n  throw new Error(`${failed.length} of ${rows.length} files failed. Rerun to retry only those. ${list}${more}`);\n}\nreturn [{ json: summary }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        576,
+        736,
         -1296
       ],
       "id": "b302e294-e5b5-4f16-8fa6-e09826d328d1",
@@ -635,76 +623,92 @@
     },
     {
       "parameters": {
-        "content": "## Loop: 1 file at a time\nIf file #6 fails, files 1-5 are already written\nand a rerun skips them.\nAfter the last file, **Check for Failed Files**\nfails the run if any file failed.",
-        "height": 336,
+        "content": "@[youtube](iwbcNdQrwjU)",
+        "height": 320,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2080,
+        -472
+      ],
+      "id": "7f1558bc-3092-47cc-aa32-a4e69f698ced",
+      "name": "Sticky Note - Video"
+    },
+    {
+      "parameters": {
+        "content": "## Entry and configuration\n\nProvides manual or parent-workflow entry points and sets the folder, spreadsheet, tab and optional file filters used by the rest of the workflow. A parent workflow can override any value.",
+        "height": 720,
+        "width": 432,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1520,
+        -1488
+      ],
+      "id": "d6c42e3a-5ccc-42e3-aeba-c06de7cc99b9",
+      "name": "Sticky Note - Entry"
+    },
+    {
+      "parameters": {
+        "content": "## Convert file content\n\nSplits wide schemas into batches, sends each to the any-file2json-converter sub-workflow, and waits between calls. Hitting LLM rate limits? Raise `rate_limit_wait_seconds`, or let an error workflow restart the run with a higher wait ([example](https://github.com/runfish5/micro-services/blob/main/projects/n8n/10_error-handler/workflows/mainflow.md#execute-workflow-retry-no-sheet-storage)).",
+        "height": 480,
         "width": 640,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        96,
-        -1328
+        -304,
+        -960
       ],
-      "id": "51623458-34c4-4c1e-a50d-6a8c48026b7e",
-      "name": "Sticky Note - Report"
+      "id": "150b9383-bc61-47cb-af8e-99798492b14f",
+      "name": "Sticky Note - Convert"
     },
     {
       "parameters": {
-        "content": "## Rate limits\nRaise `rate_limit_wait_seconds`, or let an error workflow restart this run with a higher wait. [Example](https://github.com/runfish5/micro-services/blob/main/projects/n8n/10_error-handler/workflows/mainflow.md#execute-workflow-retry-no-sheet-storage)",
-        "height": 272,
-        "width": 208,
+        "content": "## Loop, download and final check\n\nProcesses one file at a time, with 3 download tries. A file that cannot be downloaded becomes a failed row. After the last file, the run fails listing the failed files, so an error workflow sees it. Set `fail_run_on_file_errors` to `false` to finish green.",
+        "height": 512,
+        "width": 784,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -112,
-        -976
+        144,
+        -1488
       ],
-      "id": "c043ecf9-277e-4c5a-bf5e-f089f0dba165",
-      "name": "Sticky Note - Rate Limit"
-    },
-    {
-      "parameters": {
-        "content": "@[youtube](iwbcNdQrwjU)",
-        "height": 320,
-        "width": 472
-      },
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -1968,
-        -480
-      ],
-      "id": "7f1558bc-3092-47cc-aa32-a4e69f698ced",
-      "name": "Sticky Note - Video"
+      "id": "4a8e2cdf-02dc-4618-83b7-68d5ae8ff34d",
+      "name": "Sticky Note - Loop"
     }
   ],
   "connections": {
-    "Manual Trigger": {
+    "When Clicking Execute": {
       "main": [
         [
           {
-            "node": "Config",
+            "node": "Configure",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "When Executed by Another Workflow": {
+    "When Called by Another Workflow": {
       "main": [
         [
           {
-            "node": "Config",
+            "node": "Configure",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Config": {
+    "Configure": {
       "main": [
         [
           {
@@ -730,7 +734,7 @@
       "main": [
         [
           {
-            "node": "Ensure Headers",
+            "node": "Ensure Sheet Headers",
             "type": "main",
             "index": 0
           }
@@ -781,25 +785,25 @@
       "main": [
         [
           {
-            "node": "Ensure Headers",
+            "node": "Ensure Sheet Headers",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Ensure Headers": {
+    "Ensure Sheet Headers": {
       "main": [
         [
           {
-            "node": "List Drive Files",
+            "node": "Retrieve Drive Files",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "List Drive Files": {
+    "Retrieve Drive Files": {
       "main": [
         [
           {
@@ -832,14 +836,14 @@
         ],
         [
           {
-            "node": "Download File",
+            "node": "Fetch File from Drive",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Download File": {
+    "Fetch File from Drive": {
       "main": [
         [
           {
@@ -868,7 +872,7 @@
         ]
       ]
     },
-    "Rate Limit Wait": {
+    "Wait for Rate Limit": {
       "main": [
         [
           {
@@ -905,7 +909,7 @@
       "main": [
         [
           {
-            "node": "Rate Limit Wait",
+            "node": "Wait for Rate Limit",
             "type": "main",
             "index": 0
           }
