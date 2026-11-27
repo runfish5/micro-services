@@ -469,10 +469,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "vFnk7s9sqVnrt4hC",
-          "mode": "list",
-          "cachedResultUrl": "/workflow/vFnk7s9sqVnrt4hC",
-          "cachedResultName": "gdrive-recursion"
+          "value": "={{ $workflow.id }}",
+          "mode": "id"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",

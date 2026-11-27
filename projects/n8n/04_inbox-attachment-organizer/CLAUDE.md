@@ -11,7 +11,7 @@ call points.
 
 | File | What |
 |---|---|
-| `workflows/inbox-attachment-organizer.json` | main workflow (55 nodes) |
+| `workflows/inbox-attachment-organizer.json` | main workflow (57 nodes) |
 | `../shared/llm-rate-limit.json` | what a failed LLM call does next: wait out a per-minute 429, stop on a per-day one. Called by the classifier, the extractor and smart-table-fill. Live ID `ZApb5gbnxdZaUR5S` |
 | `workflows/subworkflows/stopped-emails.json` | the held-back list: the briefing's `inbox` section and `/rerun_attachments` (menu-handler agent). Live ID `7A07MNHtaj2tnbbX` |
 | `workflows/subworkflows/gmail-processor-datesize.json` | Gmail search → target workflow per email. Its Config defaults catch up the organizer. Live ID `eShHXaF_dgYe0K2lMb8AY`. Docs: `docs/gmail-processor-datesize.md` |
@@ -55,8 +55,9 @@ Rules for `Prepare Ledger Row`, and for any many-to-one Code node:
   sub-workflow repeats the call with one token to read the limit the LLM node drops. Per minute: it
   waits what the provider names and the caller sends the same item again, at most 6 times. Per
   day: the email is held back (below). Any other error: `Fail With LLM Error` fails the run with
-  the LLM's message. Not covered: contact-memory-update's own LLM (called async by the fill, after
-  every guarded call) and the fill's rare `Generate Schema with LLM`.
+  the LLM's message. contact-memory-update's own LLM (called async by the fill) asks it too: per
+  minute it waits, per day it fails with the provider's message, since it has no held-back list.
+  Not covered: the fill's rare `Generate Schema with LLM`.
 - A free tier with 200,000 tokens per day covers about 40 emails per day. A backlog needs a paid
   tier: about 20 s per email, no pause needed.
 - **A MIME image is not an attachment.** `Drop Inline Images` drops every part whose bytes the HTML
@@ -80,6 +81,40 @@ Rules for `Prepare Ledger Row`, and for any many-to-one Code node:
   change, before the reset. The HTTP repeat costs one request when the window has just cleared.
 - The classifier reads at most 12,000 characters of the body: a free-tier request above 8,000
   tokens is refused as too large ("your request is invalid").
+
+## Production mistakes become eval rows
+
+**Every email that finishes leaves a record of what `Classify Email` saw and answered.** After
+`Remove inProgress Label`, `Anonymize Classifier Record` builds the classifier's input exactly as
+the prompt reads it, and `Keep Classifier Record` keeps it in the Records Store table
+`classify_email`, keyed by the Gmail message id. It neither waits nor fails the run. n8n keeps
+no successful execution, so this record is the only copy of the input. An email held back on a
+daily quota writes no record until its rerun finishes.
+
+**Pseudonymized before it leaves n8n:**
+- The owner is always John Doe, `john.doe@example.com`. Names in `owner_aliases`
+  (Set Run Config: a middle name, a handle) are removed. The company name becomes Doe.
+- Every other person gets a stand-in name and address from a hash of their address, so one sender
+  reads the same in every record.
+- An organisation keeps its name: a role mailbox like `no-reply`, a legal suffix, or a name that
+  appears in its domain.
+- The digits of IBANs, Swiss social-security numbers, card numbers and phone numbers become zeros.
+
+**The routine:**
+1. A wrong decision shows up: a file in the wrong Drive folder, an invoice not filed, a ledger
+   row too many.
+2. Find its message id in `classify_email`.
+3. Add one row to the private eval dataset:
+   - `query` copied from the record;
+   - the right answer, marked `check` until the owner confirms it;
+   - where the mistake was found.
+4. If the classifier answered correctly, the mistake is code: for example, a financial email
+   files every attachment, a passport copy included. Code mistakes go on the fix list, not into
+   the dataset.
+5. Before a classifier prompt goes live, it replays the whole dataset through the eval harness
+   (`../shared/CLAUDE.md`).
+
+The dataset holds personal mail even when pseudonymized: it never goes into a repo.
 
 ## Non-obvious architecture
 

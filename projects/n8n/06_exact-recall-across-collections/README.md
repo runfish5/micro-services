@@ -25,7 +25,7 @@ Question ──▶ retrieval ──┬─▶ SQL         aggregate questions ove
                          └─▶ similarity  "which source said this", with the passage returned
 ```
 
-Extraction is not reimplemented here. The workflow calls **`03_any-file2json-converter`** (`GtcLjBMusAUB0h30`), which already forces PDFs, DOCX and images into one text shape. When 03 gains transcription, audio and video arrive here for free and nothing in this project changes.
+Extraction is not reimplemented here. The workflow calls **`03_any-file2json-converter`**, which already forces PDFs, DOCX and images into one text shape. When 03 gains transcription, audio and video arrive here for free and nothing in this project changes.
 
 Re-ingestion is idempotent: rows for a `file_id` are deleted before the file is embedded again.
 

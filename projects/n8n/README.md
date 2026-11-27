@@ -4,6 +4,12 @@ Automation workflows for document processing and AI-powered data extraction.
 
 Batch LLM processing, email attachment organization, invoice OCR, structured output from unstructured text. Runs on Groq and Gemini free tiers.
 
+<p align="center">
+  <img src="04_inbox-attachment-organizer/assets/cover.png" alt="The inbox attachment organizer in the n8n editor">
+</p>
+
+This is the [inbox attachment organizer](04_inbox-attachment-organizer) in the n8n editor: it reads each new email's attachments, sorts out the invoices and receipts, files them to Google Drive and logs them to a sheet. How it and the other workflows connect to Google, the LLM APIs, Telegram and the Railway services is shown in the [network diagram](#the-system) below.
+
 ---
 
 ## 🌟 Featured Projects

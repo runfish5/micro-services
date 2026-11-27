@@ -316,7 +316,65 @@
     },
     {
       "parameters": {
-        "jsCode": "const whitelist = [\n    \"payments-noreply@google.com\",\n    \"noreply@notifications.digitec.ch\",\n    \"invoice+statements@mail.anthropic.com\",\n    \"uniqued4ve@gmail.com\"\n];\n\nconst senderEmail = $('Get Email With Attachments').first().json.from.value[0].address.toLowerCase();\n\nif (whitelist.some(e => e.toLowerCase() === senderEmail)) {\n    return $input.all();\n} else {\n    return [];\n}"
+        "jsCode": "// Keep what the classifier saw and answered, so a wrong decision found later becomes an eval row\n// with the exact input. Pseudonymized before it leaves n8n: the owner is always John Doe, and every\n// other person or address gets a stand-in from a hash, so one entity reads the same in every record.\nconst run = $('Set Run Config').first().json;\nconst hub = $('Build Email Context').first().json;\nconst answer = $('Classify Email').first().json.output || {};\nconst sent = $('Get Email With Attachments').first().json.date;\n\nconst hash = (s) => { let h = 0x811c9dc5; for (const c of String(s).toLowerCase()) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h; };\nconst FIRST = ['Alex', 'Sam', 'Robin', 'Kim', 'Noa', 'Luca', 'Mika', 'Jan', 'Eli', 'Toni', 'Maxi', 'Sascha'];\nconst LAST = ['Meier', 'Keller', 'Brunner', 'Frei', 'Huber', 'Graf', 'Baumann', 'Fischer', 'Weber', 'Schmid', 'Steiner', 'Moser'];\nconst fakeName = (seed) => { const h = hash(seed); return `${FIRST[h % FIRST.length]} ${LAST[(h >>> 8) % LAST.length]}`; };\nconst ROLE = /^(no-?reply|do-?not-?reply|info|support|hello|contact|billing|invoices?|notifications?|newsletters?|news|mail|team|service|admin|sales|office|reply|accounts?|payments?(-noreply)?|receipts?|orders?|help|security|alerts?|calendar-notification|[\\w.+-]*bot)$/i;\nconst owner = String(hub.owner_email || '').toLowerCase();\nconst fakeEmail = (addr) => {\n  const a = String(addr).toLowerCase(); const [local, domain] = a.split('@');\n  if (!domain) return addr;\n  if (a === owner) return 'john.doe@example.com';\n  return `${ROLE.test(local) ? local : 'p' + hash(a).toString(36).slice(0, 6)}@${domain}`;\n};\n\nconst subs = [];\nconst esc = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst addName = (real, fake) => {\n  const parts = String(real || '').trim().split(/\\s+/).filter((t) => t.length > 2);\n  if (!parts.length) return;\n  const f = fake.split(' ');\n  if (parts.length > 1) subs.push([new RegExp(`\\\\b${esc(parts.join(' '))}\\\\b`, 'gi'), fake]);\n  parts.forEach((t, i) => subs.push([new RegExp(`\\\\b${esc(t)}\\\\b`, 'gi'), f[Math.min(i, f.length - 1)]]));\n};\naddName(run.owner_name, 'John Doe');\n// owner_aliases (Set Run Config): other names the owner goes by, e.g. a middle name or a handle.\nfor (const a of String(run.owner_aliases || '').split(',').map((s) => s.trim()).filter((s) => s.length > 2)) subs.push([new RegExp(`\\\\s*\\\\b${esc(a)}\\\\b`, 'gi'), '']);\nconst ownerLocal = owner.split('@')[0];\nif (ownerLocal.length > 3) subs.push([new RegExp(`\\\\b${esc(ownerLocal)}\\\\b`, 'gi'), 'john.doe']);\nfor (const t of String(run.company_name || '').split(/[^\\p{L}\\d]+/u).filter((x) => x.length > 3)) subs.push([new RegExp(`\\\\b${esc(t)}\\\\w*`, 'gi'), 'Doe']);\n// A person is pseudonymized; an organisation keeps its name (a legal suffix, or its name is in the domain).\n// A role mailbox can still carry a person: a support agent signing a reply.\nconst [cLocal = '', cDomain = ''] = String(hub.contact_email || '').toLowerCase().split('@');\nconst flatDomain = cDomain.replace(/[^a-z0-9]/g, '');\nconst isOrg = (name) => /\\b(AG|GmbH|SA|Ltd|Inc|LLC|via)\\b/.test(name)\n  || String(name).toLowerCase().split(/[^\\p{L}\\d]+/u).some((t) => t.length > 2 && flatDomain.includes(t));\nconst contactSeed = hub.contact_email || hub.contact_name;\nconst isOwner = cLocal && `${cLocal}@${cDomain}` === owner;\nfor (const name of new Set([hub.contact_name, answer.contact_name_extracted])) if (name && !isOwner && !isOrg(name)) addName(name, fakeName(contactSeed));\n\nconst clean = (v) => {\n  let s = String(v ?? '');\n  s = s.replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, fakeEmail);\n  for (const [re, to] of subs) s = s.replace(re, to);\n  return s\n    .replace(/\\b[A-Z]{2}\\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\\b/g, (m) => m.slice(0, 2) + m.slice(2).replace(/[A-Z0-9]/g, '0'))\n    .replace(/\\b756[.\\s]?\\d{4}[.\\s]?\\d{4}[.\\s]?\\d{2}\\b/g, (m) => m.replace(/\\d/g, '0'))\n    .replace(/\\b\\d{4}[ -]\\d{4}[ -]\\d{4}[ -]\\d{4}\\b/g, (m) => m.replace(/\\d/g, '0'))\n    .replace(/(?:\\+|\\b00)\\d{2}[\\s/-]?\\(?\\d{1,3}\\)?(?:[\\s/-]?\\d{2,4}){2,4}\\b|\\b0\\d{2}[\\s/-]\\d{3}[\\s/-]?\\d{2}[\\s/-]?\\d{2}\\b/g, (m) => m.replace(/\\d/g, '0'));\n};\n\nconst received = sent ? DateTime.fromISO(sent).setZone($now.zoneName).toFormat('cccc yyyy-MM-dd HH:mm') : 'unknown';\nconst query = {\n  owner_name: 'John Doe',\n  owner_email: 'john.doe@example.com',\n  direction: hub.direction,\n  contact_name: clean(hub.contact_name),\n  contact_email: hub.contact_email ? fakeEmail(hub.contact_email) : '',\n  body_sanitized: clean(hub.cleaned_email?.data?.[0]?.body_sanitized),\n  attachment_check: clean(hub.attachment_check),\n  received,\n};\nreturn [{ json: { message_id: run.email_ID, received, query: JSON.stringify(query), answer: clean(JSON.stringify(answer)) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5248,
+        224
+      ],
+      "id": "e7a1c2d3-4b5f-4a6e-8c9d-0f1a2b3c4d5e",
+      "name": "Anonymize Classifier Record",
+      "notes": "Pseudonymizes what the classifier saw and answered: the owner is John Doe, every other person or address a stable stand-in. See the CLAUDE.md section Production mistakes become eval rows."
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_RECORDS_STORE_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/YOUR_RECORDS_STORE_WORKFLOW_ID",
+          "cachedResultName": "Records Store (HTTP)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "op": "keep",
+            "table": "classify_email",
+            "key": "message_id",
+            "row": "={{ $json }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "op", "displayName": "op", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
+            { "id": "table", "displayName": "table", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
+            { "id": "key", "displayName": "key", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
+            { "id": "row", "displayName": "row", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object", "removed": false },
+            { "id": "since", "displayName": "since", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
+            { "id": "before", "displayName": "before", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5408,
+        224
+      ],
+      "id": "f8b2d3e4-5c6a-4b7f-9d0e-1a2b3c4d5e6f",
+      "name": "Keep Classifier Record",
+      "onError": "continueRegularOutput",
+      "notes": "op: keep\ntable: classify_email\nkey: message_id\nrow: ={{ $json }}"
+    },
+    {
+      "parameters": {
+        "jsCode": "const whitelist = [\n    \"payments-noreply@google.com\",\n    \"noreply@notifications.digitec.ch\",\n    \"invoice+statements@mail.anthropic.com\",\n    \"you@example.com\"\n];\n\nconst senderEmail = $('Get Email With Attachments').first().json.from.value[0].address.toLowerCase();\n\nif (whitelist.some(e => e.toLowerCase() === senderEmail)) {\n    return $input.all();\n} else {\n    return [];\n}"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -451,9 +509,10 @@
     {
       "parameters": {
         "chatId": "YOUR_CHAT_ID_1",
-        "text": "=⚡ ACTION\n{{ ($('Set Run Config').first().json.subject || '').replace(/[*_`\\[]/g, '·') }}\nFrom: {{ ($('Build Email Context').first().json.contact_email || '').replace(/[*_`\\[]/g, '·') }}\n{{ ($('Classify Email').item.json.output.message || '').replace(/[*_`\\[]/g, '·') }}\nhttps://mail.google.com/mail/u/0/#all/{{ $('Set Run Config').first().json.email_ID }}",
+        "text": "=⚡ URGENT\n{{ ($('Set Run Config').first().json.subject || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\nFrom: {{ ($('Build Email Context').first().json.contact_email || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n{{ ($('Classify Email').item.json.output.message || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\nhttps://mail.google.com/mail/u/0/#all/{{ $('Set Run Config').first().json.email_ID }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "type": "n8n-nodes-base.telegram",
@@ -915,7 +974,7 @@
             {
               "id": "1e51a7f2-4bda-4d41-895f-1bacac630ed9",
               "name": "Message",
-              "value": "={{ ($('Classify Email').item.json.output.requires_action && $('Build Email Context').first().json.direction !== 'outbound' && $('Build Email Context').first().json.contact_email !== 'calendar-notification@google.com') ? '⚡ ACTION: money' : 'EMAIL: completed' }}\n---\nTitle ✍: {{ ($('Set Run Config').first().json.subject || '').replace(/[*_`\\[]/g, '·') }}\nContact 📤: `{{ $('Build Email Context').first().json.contact_email }}`\nFinished 🗄️: {{ $('Classify Email').item.json.output.type_of_document }}\n<mail-summary>\n{{ ($('Classify Email').item.json.output.message || '').replace(/[*_`\\[]/g, '·') }}\n</mail-summary>",
+              "value": "={{ ($('Classify Email').item.json.output.requires_action && $('Build Email Context').first().json.direction !== 'outbound' && $('Build Email Context').first().json.contact_email !== 'calendar-notification@google.com') ? '⚡ URGENT: money' : 'EMAIL: completed' }}\n---\nTitle ✍: {{ ($('Set Run Config').first().json.subject || '') }}\nContact 📤: {{ $('Build Email Context').first().json.contact_email }}\nFinished 🗄️: {{ $('Classify Email').item.json.output.type_of_document }}\n<mail-summary>\n{{ ($('Classify Email').item.json.output.message || '') }}\n</mail-summary>",
               "type": "string"
             }
           ]
@@ -1293,9 +1352,10 @@
     {
       "parameters": {
         "chatId": "YOUR_CHAT_ID_1",
-        "text": "={{ $json.Message || \"SANTA ERROR\" }}",
+        "text": "={{ String(($json.Message || \"SANTA ERROR\") ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "type": "n8n-nodes-base.telegram",
@@ -1337,6 +1397,12 @@
               "id": "84f495c6-5380-4717-97d6-701ddc50694a",
               "name": "company_name",
               "value": "Runfish-data",
+              "type": "string"
+            },
+            {
+              "id": "b3f0c8a2-6d1e-4f5a-9c7b-2e8d4a1f0c93",
+              "name": "owner_aliases",
+              "value": "",
               "type": "string"
             },
             {
@@ -2757,6 +2823,22 @@
         [
           {
             "node": "Clear Stopped Row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Anonymize Classifier Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anonymize Classifier Record": {
+      "main": [
+        [
+          {
+            "node": "Keep Classifier Record",
             "type": "main",
             "index": 0
           }

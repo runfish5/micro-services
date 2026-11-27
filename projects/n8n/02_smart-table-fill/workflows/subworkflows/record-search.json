@@ -109,6 +109,9 @@
       "id": "82665820-3d16-4a83-a1d0-802e41eab25f",
       "name": "Read All Contacts",
       "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "CREDENTIAL_ID_GOOGLE_DRIVE",

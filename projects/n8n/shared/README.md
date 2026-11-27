@@ -30,7 +30,7 @@ Callers give the LLM node an error output, pass `error`, `model`, `attempt` (`$r
 
 **Called by:**
 - `04_inbox-attachment-organizer` (classifier, invoice extractor)
-- `02_smart-table-fill` (batch extraction)
+- `02_smart-table-fill` (batch extraction, and contact-memory-update's profile LLM)
 
 ## signup-intake.n8n.json
 

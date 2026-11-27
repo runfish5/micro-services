@@ -369,6 +369,10 @@
       },
       "id": "b965d28c-21b6-4e52-b23f-69ac98076c7d",
       "name": "CRM Write via Apps Script",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Safe to retry: writeContactData matches the row by email under a script lock.",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [

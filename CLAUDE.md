@@ -58,6 +58,9 @@ free-tier LLM APIs; some optional capabilities cost money.
   `.replace` chain everywhere). A `sendMessage` with no parse mode runs legacy Markdown, where one
   `_` (a `utm_source` in a visitor URL, a node name) fails the whole send. Never strip characters
   instead.
+- **The inbox is a to-do list; All Mail is the ledger.** A workflow that handles an email labels it
+  (`n8n`, `gdr`, …) and takes it out of the inbox, so the inbox holds only what still needs a person,
+  ideally under 40 threads. Label totals are exact; Gmail search counts are estimates.
 - **Big jobs must not fill n8n's database** (500 MB volume). Before starting one, read
   `projects/n8n/14_db-janitor/CLAUDE.md`. In short:
   - A batch workflow stores nothing in n8n: `saveDataSuccessExecution: none` **and**

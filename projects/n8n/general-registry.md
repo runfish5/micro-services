@@ -40,7 +40,7 @@ Canonical registry of infrastructure assets and workflows. Update when adding ne
 |-------------|------|-----------|
 | - | telegram-invoice-ocr-to-excel | `00_telegram-invoice-ocr-to-excel/telegram-invoice-ocr-to-excel.n8n.json` |
 | - | LLM-bulk-responses | `01_LLM-bulk-responses/1_LLM-bulk-responses.n8n.json` |
-| `Lw53fM7EghZm7Qxy` | smart-table-fill | `02_smart-table-fill/workflows/smart-table-fill.n8n.json` |
+| `hU2oF1m2sUnPiUZelb6d2` | smart-table-fill | `02_smart-table-fill/workflows/smart-table-fill.n8n.json` |
 | - | smart-folder2table | `02_smart-table-fill/workflows/smart-folder2table.json` (manual or as subworkflow) |
 | `OxCveU5jAa3uk_3DhRMra` | inbox-attachment-organizer | `04_inbox-attachment-organizer/workflows/inbox-attachment-organizer.json` |
 | - | expense-trend-report | `04_inbox-attachment-organizer/workflows/subworkflows/expense-trend-report.json` |
@@ -59,13 +59,13 @@ Canonical registry of infrastructure assets and workflows. Update when adding ne
 
 | Workflow ID | Name | File Path | Called By |
 |-------------|------|-----------|-----------|
-| `GtcLjBMusAUB0h30` | any-file2json-converter | `03_any-file2json-converter/workflows/any-file2json-converter.json` | inbox-attachment-organizer, smart-folder2table, exact-recall-across-collections |
-| `vFnk7s9sqVnrt4hC` | gdrive-recursion | `shared/gdrive-recursion.json` | inbox-attachment-organizer, self (recursive) |
+| `_1S4oK3bb1_1ofRy22eKo` | any-file2json-converter | `03_any-file2json-converter/workflows/any-file2json-converter.json` | inbox-attachment-organizer, smart-folder2table, exact-recall-across-collections |
+| `zBC03d42z8A_SjE0JSM5G` | gdrive-recursion | `shared/gdrive-recursion.json` | inbox-attachment-organizer, self (recursive) |
 | `13vNowtGuPAKnfhj` | gmail-backup | `04_inbox-attachment-organizer/workflows/gmail-backup.json` | Manual runs, its own restore form, itself (email backup chunks; must stay published) |
 | `6V3qbVqk2Wp81WU0DeVjR` | smart-CRM-fill (= smart-table-fill in CRM mode) | `02_smart-table-fill/workflows/smart-table-fill.n8n.json` | inbox-attachment-organizer |
 | `eShHXaF_dgYe0K2lMb8AY` | gmail-processor-datesize | `04_inbox-attachment-organizer/workflows/subworkflows/gmail-processor-datesize.json` | Manual runs (generic: Gmail search → target per email) |
-| `ZPJYCwXcmisoSkuz` | record-search | `02_smart-table-fill/workflows/subworkflows/record-search.json` | inbox-attachment-organizer |
-| `AP7QbVnt424dz8dD` | contact-memory-update | `02_smart-table-fill/workflows/subworkflows/contact-memory-update.json` | smart-table-fill |
+| `9YhVTcTyX-7B11d_Tcd17` | record-search | `02_smart-table-fill/workflows/subworkflows/record-search.json` | inbox-attachment-organizer |
+| `eLLyvCnMDTXQDkO7sj9DA` | contact-memory-update | `02_smart-table-fill/workflows/subworkflows/contact-memory-update.json` | smart-table-fill |
 | - | learning-notes | `12_steward/workflows/subworkflows/learning-notes.json` | menu-handler (via Config registry) |
 | - | deal-finder | `12_steward/workflows/subworkflows/deal-finder.json` | menu-handler (via Config registry) |
 | - | price-checker | `12_steward/workflows/subworkflows/price-checker.json` | deal-finder, daily-briefing |
