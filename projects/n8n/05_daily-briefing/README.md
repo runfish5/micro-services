@@ -12,7 +12,7 @@ Sends a Telegram message with:
 - Inline buttons for on-demand actions: Expenses, Learning Notes, Deal Finder, Kanban, Help.
   Tasks send no message of their own; they are ticked on Kanban (spec § Actions)
 
-Button taps route through the steward's menu-handler (project 10).
+Button taps route through the steward's menu-handler (project 12).
 
 ## The plugin seam
 

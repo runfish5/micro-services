@@ -1,4 +1,4 @@
-# 13 - Exact Recall Across Collections
+# 06 - Exact Recall Across Collections
 
 > Self-hosted vector search for sources too big to paste. Drop in books, transcripts, whole projects; ask a question; get the passage and where it came from.
 

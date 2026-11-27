@@ -66,8 +66,9 @@ free-tier LLM APIs; some optional capabilities cost money.
   - A batch workflow stores nothing in n8n: `saveDataSuccessExecution: none` **and**
     `saveDataErrorExecution: none`, and it creates no n8n files (send data on in an HTTP request).
   - The guard (`db-guard`, a Railway service next to Postgres) switches off a workflow that stores
-    more than 5 MB in 3 minutes or 20 MB in an hour. A legitimate big job needs an allowance:
-    `scripts/db-guard.sh allow <workflow id> <MB> <hours>`.
+    more than 5 MB in 3 minutes or 20 MB in an hour. **It runs in `observe` for now: it reports on
+    Telegram and switches nothing off**, so do not rely on it to stop a runaway job. A legitimate
+    big job needs an allowance: `scripts/db-guard.sh allow <workflow id> <MB> <hours>`.
   - The guard lives outside n8n on purpose. Do not rebuild it as a workflow.
 - **Workflow IDs in committed files**: not secrets. The repo mixes real IDs and
   `YOUR_*_WORKFLOW_ID` placeholders; follow the file you are editing.
@@ -83,6 +84,8 @@ projects/n8n/
 ├── 04_inbox-attachment-organizer/   - Email attachments → AI → Google Drive
 |   └── 04_expense-analytics/        - Monthly expense chart to Telegram
 ├── 05_daily-briefing/               - Morning calendar briefing to Telegram
+├── 06_exact-recall-across-collections/ - Vector search over large sources (initial commit)
+├── 07_local-outbox/                 - Spec: one-way channel from the lab to an unreachable machine
 ├── 10_error-handler/                - Global error handler, classification, alerts
 ├── 11_8-hours-incident-resolver/    - Works through a Google Sheet of failed items
 ├── 12_steward/                      - Personal assistant: briefing, dispatch, subworkflows

@@ -1,7 +1,8 @@
 # Event flow — what reaches you, and what is filtered out on the way
 
 Where events enter, where state lives, and every gate between a raw event and a line in the 7 AM
-briefing. Drawn from the live instance on 2026-08-12.
+briefing. Checked against the live instance on 2026-11-04. Which services and accounts each piece
+runs on is the [network diagram](../../README.md#the-system) in the n8n README.
 
 Two ideas do most of the work here:
 
@@ -15,8 +16,9 @@ Two ideas do most of the work here:
 
 ## 1. The day, left to right
 
-Time runs left → right. Things happen all day on the left, state accumulates in the middle, and
-the morning build turns it into one message on your phone at the right.
+Time runs left → right. Things happen all day on the left, state accumulates in the middle, the
+night judges yesterday's visitors, and the morning build turns it all into one message on your
+phone at the right.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#2b4c7e","primaryTextColor":"#ffffff","primaryBorderColor":"#9ec5e8","secondaryColor":"#3d5a80","tertiaryColor":"#44506b","mainBkg":"#2b4c7e","nodeBorder":"#9ec5e8","nodeTextColor":"#ffffff","lineColor":"#94a3b8","textColor":"#ffffff","clusterBkg":"#8899aa1a","clusterBorder":"#94a3b8","titleColor":"#cbd5e1","edgeLabelBackground":"#1f2937","fontSize":"14px"}}}%%
@@ -25,29 +27,44 @@ flowchart LR
   subgraph ALLDAY["◷ all day"]
     direction TB
     GM["Gmail in<br/>invoices · receipts"]
-    FAIL["any workflow fails"]
     ORG["04 inbox-organizer"]
-    ERR["007 error-handler<br/>classify · fingerprint"]
+    FAIL["any workflow fails"]
+    ERR["10 error-handler<br/>classify · fingerprint"]
+    SITE["website<br/>visits · forms · signups"]
+    DOORS["15 visit-log · 17 site-forms<br/>signup-intake"]
+    APP["app box<br/>posts its accounts' last day"]
+    TRAIL["18 account-trail"]
     GM --> ORG
     FAIL --> ERR
+    SITE --> DOORS
+    APP --> TRAIL
   end
 
   subgraph STATE["state that persists"]
     direction TB
     BL["📗 Billing_Ledger<br/>invoices"]
-    TASKS["📗 Tasks<br/>one row per obligation"]
+    HELD["📦 stopped_emails<br/>held back on a daily quota"]
     FI["📕 FailedItems<br/>append-only"]
+    TASKS["📗 Tasks<br/>one row per obligation"]
+    REC["🗄 records store on the app box<br/>visits · messages · subscribers<br/>signups · verdicts"]
+    LAST["latest trail<br/>workflow static data"]
+  end
+
+  subgraph NIGHT["◷ night"]
+    direction TB
+    PRUNE["visits-prune 03:00<br/>drops visits past 90 days"]
+    BOT["20 bot-detector 04:00<br/>bot · human · unsure per visitor"]
   end
 
   subgraph MORNING["◷ 06:30 → 07:00 · the morning build"]
     direction TB
-    COMM["commitments 06:30<br/>materialise what is due"]
+    COMM["16 commitments 06:30<br/>materialise what is due"]
     UPK["upkeep-digest<br/>group · filter"]
-    BRIEF["daily briefing 07:00<br/>⚠️ ALSO fires 00:00 — sends twice"]
+    BRIEF["05 daily briefing 07:00<br/>calendar · prices · sections"]
   end
 
-  subgraph NOON["◷ 1st of the month · 09:00"]
-    EXP["expense-trend-report<br/>6-month chart<br/>also on demand via the bot"]
+  subgraph MONTH["◷ 1st of the month · 09:00"]
+    EXP["expense-trend-report<br/>6-month chart"]
   end
 
   subgraph PHONE["📱 Phone"]
@@ -57,7 +74,14 @@ flowchart LR
   end
 
   ORG --> BL
+  ORG --> HELD
   ERR --> FI
+  DOORS --> REC
+  TRAIL --> LAST
+
+  PRUNE --> REC
+  REC -->|visits| BOT
+  BOT -->|verdicts| REC
 
   BL --> COMM
   COMM --> TASKS
@@ -65,6 +89,9 @@ flowchart LR
   TASKS --> UPK
   UPK --> BRIEF
   COMM --> BRIEF
+  HELD --> BRIEF
+  REC --> BRIEF
+  LAST --> BRIEF
 
   BL --> EXP
 
@@ -72,73 +99,53 @@ flowchart LR
   EXP --> TG
   ERR --> TG
   ERR --> MAIL
+  HELD -->|"one alert, Rerun button"| TG
 
-  TG -.-> MENU["menu-handler<br/>your taps"]
+  TG -.-> MENU["12 menu-handler<br/>buttons · typed commands"]
   MENU -.-> TASKS
+  MENU -.-> EXP
+  MENU -.-> HELD
 
-  OPS["ops-center commands<br/>⛔ committed, never imported"]
+  OPS["13 ops-center commands<br/>⛔ committed, never imported"]
   OPS -.-> TG
 
   classDef off fill:#4b5563,stroke:#9ca3af,color:#ffffff
-  class OPS,MENU off
+  class OPS off
 ```
 
-The dotted line back from Telegram is the only edge that runs against time: a button tap reaches
-`menu-handler` and writes a decision into `Tasks`, which is what tomorrow's build reads.
+The dotted lines back from Telegram are the only edges that run against time. A button or a typed
+command reaches `menu-handler`, which can write a decision into `Tasks` (Kanban: `add`, `doing <n>`,
+`done <n>`), send the expense chart on demand, or file the held-back emails again
+(`/rerun_attachments`). What it writes into `Tasks` is what tomorrow's build reads.
 
-### Clock times are instance-local, and the instance is not where you are
+### Clock times are Zurich time
 
-All hours above are as configured in n8n. **The instance runs on UTC−4; the operator is on UTC+2**,
-so every configured hour currently arrives six hours later than it reads.
+All hours above are `Europe/Zurich`: `GENERIC_TIMEZONE` and `TZ` are set on the Railway services
+([setup.md](../../docs/setup.md)). Checked 2026-11-04: the briefing ran at 06:00 UTC, which is
+07:00 in winter time, once a day.
 
-| Workflow | Configured | UTC | Arrives (UTC+2) |
-|---|---|---|---|
-| `commitments` | `days @06:30` | 10:30 | 12:30 |
-| `daily briefing` | `days @07:00` | 11:00 | **13:00** |
-| `daily briefing` | `days @00:00` ← empty entry | 04:00 | **06:00** |
-| `expense-trend-report` | `months` day 1 `@09:00` | 13:00 | 15:00 |
-| `visits-prune` | `days @03:00` | 07:00 | 09:00 |
+| Workflow | Fires |
+|---|---|
+| `visits-prune` | daily 03:00 |
+| `Bot Detector` | daily 04:00 |
+| `commitments` | daily 06:30 |
+| `daily briefing` | daily 07:00 |
+| `expense-trend-report` | 1st of the month, 09:00 |
 
-**Fix, decided 2026-08-12:** set `GENERIC_TIMEZONE=Europe/Zurich` (and `TZ=Europe/Zurich`) on the
-Railway service. Every configured hour then means what it says, for existing and future workflows
-alike, and the *Arrives* column collapses into the *Configured* one.
+**Keep `commitments` before the briefing.** The briefing reads the tasks `commitments` has just
+materialised; a briefing scheduled first reads yesterday's. Before touching any schedule, know
+that an interval entry without `field` means `days`, and an empty entry `{}` means daily at 00:00:
+both add a run silently.
 
-Two consequences worth knowing before touching any schedule:
+### `expense-trend-report` — monthly, and on demand
 
-1. **The briefing sends twice a day.** Its `rule.interval` holds two entries — `{triggerAtHour: 7}`
-   and `{}`. An empty entry defaults to `days @00:00`, so it fires at midnight instance-time as
-   well. Both runs succeed and both call `Send to Telegram`. **No amount of deduplication inside a
-   digest can fix this** — the filtering in §2 removes duplicate *lines within* a briefing; this is
-   a duplicate *briefing*, and it is a schedule bug.
-2. **The accidental one is currently the useful one.** The empty entry lands at 06:00
-   operator-time — the actual morning briefing — while the intended `07:00` lands at 13:00. So the
-   order is fixed: **correct the timezone first, then delete the empty entry.** Reversing it
-   removes the morning briefing and keeps the afternoon copy.
+It runs on the 1st of the month (`field: months`). On demand it is one tap away: the briefing's
+📊 Expenses button, or free text that `menu-handler`'s classifier routes to `expenses`.
 
-Note also that the midnight run fires *before* `commitments` materialises the day's tasks
-(00:00 vs 06:30 instance-time), so it reads `Tasks` as of the previous run. In practice that
-differs only on the day a new month's obligations first appear — and correcting the timezone plus
-removing the empty entry retires the problem entirely.
-
-### `expense-trend-report` — monthly, and already on demand
-
-It ran **daily** until 2026-08-12: the interval entry carried no `field`, and n8n silently defaults
-that to `days`, so a six-month trend chart that had not moved since yesterday was delivered every
-morning. Now `field: months`, `triggerAtDayOfMonth: 1`.
-
-Ad-hoc runs need no new wiring — **the bot can already produce it**. `menu-handler`'s Config
-registry has held `expenses → jJmiXA2vJbkk3WKX` with `ready: true` all along, and `"expenses"` is
-already in the Classifier's `route_type` enum, so free-text asking routes straight to it. It had
-simply never been used: the last 50 runs were all `trigger`/`retry` and not one `integrated`, which
-is unsurprising given the workflow 404'd on every run until its `SHEET_ID` was corrected.
-
-A *literal button* is the one thing still missing — that needs a new callback verb plus a branch in
-`menu-handler`'s `Normalize`, since the existing `tk|` prefix is reserved for task taps.
-
-> `telegram-command-interface.n8n.json` is committed but has **never been imported**, so
-> `/status`, `/failures`, `/retry` and `/search` do not exist on the live bot — despite this
-> project's README listing them. `menu-handler` is the only command surface. Either import it or
-> stop advertising the commands.
+> `telegram-command-interface.n8n.json` is committed but has **never been imported** (checked
+> 2026-11-04), so `/status`, `/failures`, `/retry` and `/search` do not exist on the live bot,
+> although this project's README lists them. `menu-handler` is the only command surface. Either
+> import it or stop advertising the commands.
 
 ---
 
@@ -270,6 +277,6 @@ so tuning what you see never means editing the error path.
 
 ---
 
-*Site-visit telemetry (`visit-log`, `Visits`, `visits-prune`) and signup intake (`Signup Intake →
-CRM triage`) are deliberately omitted — they are separate pipelines that do not feed the briefing's
-filtering story. See `15_site-visits` and `shared/signup-intake`.*
+*The website and app pipelines appear in §1 only as far as they feed the briefing. Their own docs:
+`15_site-visits`, `17_site-forms`, `18_account-trail`, `19_records-store`, `20_bot-detector` and
+`shared/signup-intake`.*

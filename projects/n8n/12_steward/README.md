@@ -1,4 +1,4 @@
-# 10 - Steward
+# 12 - Steward
 
 Personal assistant via Telegram — config-driven command hub with AI routing and subworkflow delegation.
 
