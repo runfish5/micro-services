@@ -521,7 +521,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Format all LLM route responses into unified output\nconst data = $input.first().json;\nconst classifier = $node['AI Classifier'].json.output;\nconst chatId = $node['Normalize'].json.chatId;\n\nlet response = '';\n\n// Helper to strip HTML entities/tags from Brave API responses\nconst clean = (s) => s\n  .replace(/<[^>]+>/g, '')\n  .replace(/&amp;/g, '&')\n  .replace(/&quot;/g, '\"')\n  .replace(/&#x27;/g, \"'\")\n  .replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>')\n  .replace(/&nbsp;/g, ' ');\n\nif (data.web && data.web.results !== undefined) {\n  // Route 1: Brave Search\n  const results = data.web.results || [];\n  if (results.length > 0) {\n    const top = results.slice(0, 3);\n    response = top.map((item, i) => {\n      const desc = clean(item.description || '').slice(0, 80);\n      return `${i + 1}. [${clean(item.title)}](${item.url})\\n   ${desc}`;\n    }).join('\\n\\n');\n  } else {\n    response = 'No search results found.';\n  }\n} else if (data.choices && data.choices[0]) {\n  // Route 2: Perplexity\n  response = data.choices[0].message.content || 'No research results.';\n} else {\n  // Route 0: Groq Reasoning\n  response = data.text || data.response || 'No response generated.';\n}\n\nreturn [{ json: { response, chatId } }];"
+        "jsCode": "// Format all LLM route responses into unified output\nconst data = $input.first().json;\nconst classifier = $node['AI Classifier'].json.output;\nconst chatId = $node['Normalize'].json.chatId;\n\nlet response = '';\n\n// Helper to strip HTML entities/tags from Brave API responses\nconst clean = (s) => s\n  .replace(/<[^>]+>/g, '')\n  .replace(/&amp;/g, '&')\n  .replace(/&quot;/g, '\"')\n  .replace(/&#x27;/g, \"'\")\n  .replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>')\n  .replace(/&nbsp;/g, ' ');\n\nif (data.web && data.web.results !== undefined) {\n  // Route 1: Brave Search\n  const results = data.web.results || [];\n  if (results.length > 0) {\n    const top = results.slice(0, 3);\n    response = top.map((item, i) => {\n      const desc = clean(item.description || '').slice(0, 80);\n      return `${i + 1}. ${clean(item.title)}\\n   ${item.url}\\n   ${desc}`;\n    }).join('\\n\\n');\n  } else {\n    response = 'No search results found.';\n  }\n} else if (data.choices && data.choices[0]) {\n  // Route 2: Perplexity\n  response = data.choices[0].message.content || 'No research results.';\n} else {\n  // Route 0: Groq Reasoning\n  response = data.text || data.response || 'No response generated.';\n}\n\nreturn [{ json: { response, chatId } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -535,9 +535,9 @@
     {
       "parameters": {
         "chatId": "={{ $json.chatId }}",
-        "text": "={{ $json.response }}",
+        "text": "={{ String(($json.response) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
         "additionalFields": {
-          "parse_mode": "Markdown",
+          "parse_mode": "HTML",
           "appendAttribution": false
         }
       },
@@ -572,7 +572,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Generate dynamic help message from agents registry\nconst agents = $json.agents;\nconst chatId = $json.chatId;\n\nconst sections = [];\nfor (const [key, agent] of Object.entries(agents)) {\n  if (!agent.ready || agent.hidden) continue;\n  sections.push(`  /${key} — ${agent.desc}`);\n  if (agent.subCommands) {\n    for (const sub of agent.subCommands) {\n      sections.push(`    /${key} ${sub}`);\n    }\n  }\n}\n\nconst response = `*Available commands:*\\n\\n${sections.join('\\n')}\\n\\n  /help — This message\\n\\nOr just send me a question in plain text.`;\nreturn [{ json: { chatId, response } }];"
+        "jsCode": "// Generate dynamic help message from agents registry\nconst agents = $json.agents;\nconst chatId = $json.chatId;\n\nconst sections = [];\nfor (const [key, agent] of Object.entries(agents)) {\n  if (!agent.ready || agent.hidden) continue;\n  sections.push(`  /${key} — ${agent.desc}`);\n  if (agent.subCommands) {\n    for (const sub of agent.subCommands) {\n      sections.push(`    /${key} ${sub}`);\n    }\n  }\n}\n\nconst response = `Available commands:\\n\\n${sections.join('\\n')}\\n\\n  /help — This message\\n\\nOr just send me a question in plain text.`;\nreturn [{ json: { chatId, response } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

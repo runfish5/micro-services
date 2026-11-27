@@ -54,6 +54,10 @@ free-tier LLM APIs; some optional capabilities cost money.
   (an unbound workflow is invisible to the error handler). Only the error handler itself is
   unbound, on purpose. Details: `projects/n8n/10_error-handler/CLAUDE.md`,
   `projects/n8n/13_n8n-ops-center/docs/external-heartbeat.md`.
+- **Telegram text: `parse_mode: HTML`, every interpolated value escaped** (`& < >`, the same
+  `.replace` chain everywhere). A `sendMessage` with no parse mode runs legacy Markdown, where one
+  `_` (a `utm_source` in a visitor URL, a node name) fails the whole send. Never strip characters
+  instead.
 - **Big jobs must not fill n8n's database** (500 MB volume). Before starting one, read
   `projects/n8n/14_db-janitor/CLAUDE.md`. In short:
   - A batch workflow stores nothing in n8n: `saveDataSuccessExecution: none` **and**

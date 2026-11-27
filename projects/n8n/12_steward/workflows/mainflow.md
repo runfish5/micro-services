@@ -489,7 +489,7 @@ Execute Workflow Trigger → Config → Load Tracked (Sheets) → Filter Active 
 
 Returns `{ priceReport, priceSection }` where:
 - `priceReport`: Array of item objects with price change details
-- `priceSection`: Pre-formatted Markdown string for embedding in briefing messages
+- `priceSection`: plain text for the briefing and `/deals price`. Each reader escapes it where it meets Telegram HTML (the briefing with `esc()`, deal-finder in `Send Reply`)
 
 Example `priceSection`:
 ```

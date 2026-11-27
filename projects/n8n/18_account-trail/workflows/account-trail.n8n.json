@@ -149,9 +149,10 @@
     {
       "parameters": {
         "chatId": "YOUR_CHAT_ID_1",
-        "text": "={{ $json.text }}",
+        "text": "={{ String(($json.text) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "id": "7d052662-bea6-4e0a-9e68-e6911e912311",

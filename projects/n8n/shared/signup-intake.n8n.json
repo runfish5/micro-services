@@ -461,10 +461,10 @@
     {
       "parameters": {
         "chatId": "YOUR_CHAT_ID",
-        "text": "=🆕 *New signup* — added to CRM\n\n*Name:* {{ $json.first_name }} {{ $json.surname }}\n*Email:* `{{ $json.email }}`\n*Source:* {{ $json.source }}\n*Free tier:* {{ $('Normalize').first().json.account_count || '?' }} accounts\n*Use case:* {{ $json.use_case || '—' }}\n\n🔎 Already in CRM: *{{ $json.known_in_crm === 'yes' ? 'YES' : 'no' }}*{{ $json.known_in_crm === 'yes' ? `\\n\\n📇 In CRM as *${$('CRM Lookup').first().json.status || 'contact'}*${$('CRM Lookup').first().json.groups ? ' · ' + $('CRM Lookup').first().json.groups : ''}\\n🗒 Last topic: ${$('CRM Lookup').first().json.last_topic || '—'}\\n📅 Since: ${($('CRM Lookup').first().json.contact_created_at || '').toString().slice(0, 10) || '—'}` : '' }}",
+        "text": "=🆕 <b>New signup</b> — added to CRM\n\n<b>Name:</b> {{ String(($json.first_name) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }} {{ String(($json.surname) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n<b>Email:</b> <code>{{ String(($json.email) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}</code>\n<b>Source:</b> {{ String(($json.source) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n<b>Free tier:</b> {{ String(($('Normalize').first().json.account_count || '?') ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }} accounts\n<b>Use case:</b> {{ String(($json.use_case || '—') ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n\n🔎 Already in CRM: <b>{{ $json.known_in_crm === 'yes' ? 'YES' : 'no' }}</b>{{ $json.known_in_crm === 'yes' ? `\\n\\n📇 In CRM as <b>${String(($('CRM Lookup').first().json.status || 'contact') ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</b>${$('CRM Lookup').first().json.groups ? ' · ' + String(($('CRM Lookup').first().json.groups) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : ''}\\n🗒 Last topic: ${String(($('CRM Lookup').first().json.last_topic || '—') ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}\\n📅 Since: ${($('CRM Lookup').first().json.contact_created_at || '').toString().slice(0, 10) || '—'}` : '' }}",
         "additionalFields": {
           "appendAttribution": false,
-          "parse_mode": "Markdown"
+          "parse_mode": "HTML"
         },
         "replyMarkup": "inlineKeyboard",
         "inlineKeyboard": {

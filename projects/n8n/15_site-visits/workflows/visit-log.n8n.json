@@ -154,9 +154,10 @@
     {
       "parameters": {
         "chatId": "YOUR_CHAT_ID_1",
-        "text": "={{ $json.text }}",
+        "text": "={{ String(($json.text) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "id": "c1d2e3f4-0006-4006-8006-000000000006",
@@ -231,6 +232,55 @@
           "id": "CREDENTIAL_ID_TELEGRAM",
           "name": "Telegram account"
         }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "a7d1e2f3-4b5c-4d6e-8f7a-9b0c1d2e3f40",
+      "name": "If Edit Already Applied",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1524,
+        792
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b8e2f3a4-5c6d-4e7f-9a8b-0c1d2e3f4a51",
+              "leftValue": "={{ JSON.stringify($json).includes('message is not modified') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Two visits from one place at once edit the line to the same text. Telegram refuses the second edit; the line is already right."
+    },
+    {
+      "id": "c9f3a4b5-6d7e-4f8a-8b9c-1d2e3f4a5b62",
+      "name": "Fail Live Alert Edit",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1748,
+        888
+      ],
+      "parameters": {
+        "errorMessage": "={{ $json.error?.message || $json.error || JSON.stringify($json) }}"
       }
     },
     {
@@ -341,6 +391,30 @@
         [
           {
             "node": "Remember Live Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Live Alert": {
+      "main": [
+        [],
+        [
+          {
+            "node": "If Edit Already Applied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Edit Already Applied": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fail Live Alert Edit",
             "type": "main",
             "index": 0
           }

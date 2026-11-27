@@ -453,7 +453,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Format Perplexity response with category header\nconst requirement = $('Loop Requirements').first().json;\nconst perplexityResponse = $input.first().json;\n\nconst content = perplexityResponse.choices?.[0]?.message?.content || 'No recommendations found.';\n\nconst emoji = {\n  'phone': '📱',\n  'desk': '🪑',\n  'laptop': '💻',\n  'kitchen': '🍳',\n  'audio': '🎧',\n  'camera': '📷',\n  'tv': '📺',\n  'appliance': '🏠'\n};\n\nconst icon = emoji[requirement.category.toLowerCase()] || '🛒';\n\nreturn [{\n  json: {\n    category: requirement.category,\n    formatted: `${icon} *${requirement.category.toUpperCase()}* (Budget: ${requirement.max_price})\\n\\n${content}`,\n    recommendations: content,\n    last_researched: new Date().toISOString().split('T')[0]\n  }\n}];"
+        "jsCode": "// Format Perplexity response with category header\nconst requirement = $('Loop Requirements').first().json;\nconst perplexityResponse = $input.first().json;\n\nconst content = perplexityResponse.choices?.[0]?.message?.content || 'No recommendations found.';\n\nconst emoji = {\n  'phone': '📱',\n  'desk': '🪑',\n  'laptop': '💻',\n  'kitchen': '🍳',\n  'audio': '🎧',\n  'camera': '📷',\n  'tv': '📺',\n  'appliance': '🏠'\n};\n\nconst icon = emoji[requirement.category.toLowerCase()] || '🛒';\n\nreturn [{\n  json: {\n    category: requirement.category,\n    formatted: `${icon} ${requirement.category.toUpperCase()} (Budget: ${requirement.max_price})\\n\\n${content}`,\n    recommendations: content,\n    last_researched: new Date().toISOString().split('T')[0]\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -480,7 +480,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Combine all formatted results into final digest\nconst results = $input.first().json.data || [];\nconst chatId = $('Parse Command').first().json.chatId;\n\nif (results.length === 0) {\n  return [{\n    json: {\n      chatId,\n      response: '🛒 No recommendations generated.'\n    }\n  }];\n}\n\nconst digest = results.map(r => r.formatted).join('\\n\\n---\\n\\n');\nconst header = `🛒 *Deal Finder Digest*\\n_${results.length} categor${results.length === 1 ? 'y' : 'ies'} researched_\\n\\n`;\n\nreturn [{\n  json: {\n    chatId,\n    response: header + digest\n  }\n}];"
+        "jsCode": "// Combine all formatted results into final digest\nconst results = $input.first().json.data || [];\nconst chatId = $('Parse Command').first().json.chatId;\n\nif (results.length === 0) {\n  return [{\n    json: {\n      chatId,\n      response: '🛒 No recommendations generated.'\n    }\n  }];\n}\n\nconst digest = results.map(r => r.formatted).join('\\n\\n---\\n\\n');\nconst header = `🛒 Deal Finder Digest\\n${results.length} categor${results.length === 1 ? 'y' : 'ies'} researched\\n\\n`;\n\nreturn [{\n  json: {\n    chatId,\n    response: header + digest\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -512,7 +512,19 @@
             "max_price": "={{ $('Parse Command').first().json.maxPrice }}",
             "priority": "medium",
             "status": "active"
-          }
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "category", "displayName": "category", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "constraints", "displayName": "constraints", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "max_price", "displayName": "max_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "priority", "displayName": "priority", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "recommendations", "displayName": "recommendations", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "last_researched", "displayName": "last_researched", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {}
       },
@@ -594,7 +606,25 @@
             "status": "={{ $json.status }}",
             "notify_mode": "={{ $json.notify_mode }}",
             "price_threshold": ""
-          }
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "url", "displayName": "url", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "product_name", "displayName": "product_name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "domain", "displayName": "domain", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "current_price", "displayName": "current_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "currency", "displayName": "currency", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "previous_price", "displayName": "previous_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "lowest_price", "displayName": "lowest_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "highest_price", "displayName": "highest_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "first_tracked", "displayName": "first_tracked", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "last_checked", "displayName": "last_checked", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "notify_mode", "displayName": "notify_mode", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "price_threshold", "displayName": "price_threshold", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {}
       },
@@ -752,7 +782,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\nconst chatId = $('Parse Command').first().json.chatId;\nconst activeItems = items.filter(i => i.json.url);\n\nif (activeItems.length === 0) {\n  return [{ json: { chatId, response: '📋 No tracked items yet.\\n\\nTrack a product:\\n/deals track https://digitec.ch/...\\n\\nOr add a requirement:\\n/deals add phone 800CHF flagship camera' } }];\n}\n\nconst lines = activeItems.map((item, idx) => {\n  const r = item.json;\n  const statusIcon = r.status === 'paused' ? '⏸️ ' : '';\n  const priceInfo = r.current_price != null && r.current_price !== '' ? `${r.current_price} ${r.currency}` : 'checking...';\n\n  let changeInfo = '';\n  if (r.previous_price != null && r.previous_price !== '' && r.current_price != null && r.current_price !== '' && Number(r.previous_price) !== Number(r.current_price)) {\n    const prev = Number(r.previous_price);\n    const curr = Number(r.current_price);\n    const pct = (((curr - prev) / prev) * 100).toFixed(1);\n    const arrow = curr < prev ? '📉' : '📈';\n    changeInfo = ` (was ${prev}, ${pct > 0 ? '+' : ''}${pct}%) ${arrow}`;\n  }\n\n  const notifyLabel = r.notify_mode === 'on_change' ? '🔕 On change' : r.notify_mode === 'threshold' ? `💰 < ${r.price_threshold}` : '🔔 Daily';\n\n  return `${idx + 1}. ${statusIcon}*${r.product_name}*\\n   💰 ${priceInfo}${changeInfo}\\n   🔗 ${r.domain} | ${notifyLabel}`;\n});\n\nconst response = `📋 *Tracked Items* (${activeItems.length})\\n\\n${lines.join('\\n\\n')}`;\nreturn [{ json: { chatId, response } }];"
+        "jsCode": "const items = $input.all();\nconst chatId = $('Parse Command').first().json.chatId;\nconst activeItems = items.filter(i => i.json.url);\n\nif (activeItems.length === 0) {\n  return [{ json: { chatId, response: '📋 No tracked items yet.\\n\\nTrack a product:\\n/deals track https://digitec.ch/...\\n\\nOr add a requirement:\\n/deals add phone 800CHF flagship camera' } }];\n}\n\nconst lines = activeItems.map((item, idx) => {\n  const r = item.json;\n  const statusIcon = r.status === 'paused' ? '⏸️ ' : '';\n  const priceInfo = r.current_price != null && r.current_price !== '' ? `${r.current_price} ${r.currency}` : 'checking...';\n\n  let changeInfo = '';\n  if (r.previous_price != null && r.previous_price !== '' && r.current_price != null && r.current_price !== '' && Number(r.previous_price) !== Number(r.current_price)) {\n    const prev = Number(r.previous_price);\n    const curr = Number(r.current_price);\n    const pct = (((curr - prev) / prev) * 100).toFixed(1);\n    const arrow = curr < prev ? '📉' : '📈';\n    changeInfo = ` (was ${prev}, ${pct > 0 ? '+' : ''}${pct}%) ${arrow}`;\n  }\n\n  const notifyLabel = r.notify_mode === 'on_change' ? '🔕 On change' : r.notify_mode === 'threshold' ? `💰 < ${r.price_threshold}` : '🔔 Daily';\n\n  return `${idx + 1}. ${statusIcon}${r.product_name}\\n   💰 ${priceInfo}${changeInfo}\\n   🔗 ${r.domain} | ${notifyLabel}`;\n});\n\nconst response = `📋 Tracked Items (${activeItems.length})\\n\\n${lines.join('\\n\\n')}`;\nreturn [{ json: { chatId, response } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1095,7 +1125,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const p = $('Parse Product Page').first().json;\nconst priceText = p.current_price !== null ? `${p.current_price} ${p.currency}` : 'checking...';\nconst notifyText = p.notify_mode === 'on_change' ? 'only when price changes' : 'every day in briefing';\n\nreturn [{\n  json: {\n    chatId: p.chatId,\n    response: `📍 Now tracking: *${p.product_name}*\\n💰 Current price: ${priceText} (${p.domain})\\n📊 Updates: ${notifyText}\\n\\nUse /deals tracked to see all items.`\n  }\n}];"
+        "jsCode": "const p = $('Parse Product Page').first().json;\nconst priceText = p.current_price !== null ? `${p.current_price} ${p.currency}` : 'checking...';\nconst notifyText = p.notify_mode === 'on_change' ? 'only when price changes' : 'every day in briefing';\n\nreturn [{\n  json: {\n    chatId: p.chatId,\n    response: `📍 Now tracking: ${p.product_name}\\n💰 Current price: ${priceText} (${p.domain})\\n📊 Updates: ${notifyText}\\n\\nUse /deals tracked to see all items.`\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1122,10 +1152,10 @@
     {
       "parameters": {
         "chatId": "={{ $json.chatId }}",
-        "text": "={{ $json.response }}",
+        "text": "={{ String(($json.response) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
         "additionalFields": {
           "appendAttribution": false,
-          "parse_mode": "Markdown"
+          "parse_mode": "HTML"
         }
       },
       "type": "n8n-nodes-base.telegram",
@@ -1383,7 +1413,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all().map(i => i.json);\nconst operation = $('Parse Command').first().json.operation;\nconst chatId = $('Parse Command').first().json.chatId;\nconst currency = $('Config').first().json.currency;\n\nif (operation === 'history') {\n  const identifier = ($('Parse Command').first().json.identifier || '').toLowerCase();\n  const matched = items.filter(i => {\n    const name = (i.product_name || '').toLowerCase();\n    const url = (i.url || '').toLowerCase();\n    return name.includes(identifier) || url.includes(identifier);\n  });\n\n  if (matched.length === 0) {\n    return [{ json: { hasData: false, chatId, response: `No price history found for \"${identifier}\".\\n\\nUse /deals tracked to see your tracked items.` } }];\n  }\n\n  const dataPoints = matched\n    .filter(i => i.price != null && i.price !== '')\n    .map(i => ({ date: i.date, price: Number(i.price) }))\n    .sort((a, b) => a.date.localeCompare(b.date));\n\n  const productName = matched[0].product_name || identifier;\n\n  if (dataPoints.length < 2) {\n    return [{ json: { hasData: false, chatId, response: `Only ${dataPoints.length} data point${dataPoints.length === 1 ? '' : 's'} for \"${productName}\".\\n\\nWait for more price checks to build a chart.` } }];\n  }\n\n  const prices = dataPoints.map(d => d.price);\n  const current = prices[prices.length - 1];\n  const first = prices[0];\n  const low = Math.min(...prices);\n  const high = Math.max(...prices);\n  const changePct = (((current - first) / first) * 100).toFixed(1);\n  const arrow = current < first ? '\\ud83d\\udcc9' : current > first ? '\\ud83d\\udcc8' : '\\u27a1\\ufe0f';\n\n  const caption = `\\ud83d\\udcca *${productName}*\\n\\n\\ud83d\\udcb0 Current: ${current} ${currency}\\n${arrow} Change: ${changePct > 0 ? '+' : ''}${changePct}% since ${dataPoints[0].date}\\n\\ud83d\\udcc9 Low: ${low} ${currency} | \\ud83d\\udcc8 High: ${high} ${currency}\\n\\ud83d\\udcca ${dataPoints.length} data points (${dataPoints[0].date} \\u2014 ${dataPoints[dataPoints.length - 1].date})`;\n\n  const chartConfig = {\n    type: 'line',\n    data: {\n      labels: dataPoints.map(d => d.date),\n      datasets: [{\n        label: productName,\n        data: dataPoints.map(d => d.price),\n        fill: true,\n        borderColor: 'rgb(54, 162, 235)',\n        backgroundColor: 'rgba(54, 162, 235, 0.1)',\n        tension: 0.3,\n        pointRadius: 3\n      }]\n    },\n    options: {\n      plugins: {\n        title: { display: true, text: `${productName} \\u2014 Price History`, font: { size: 16 } },\n        legend: { display: false }\n      },\n      scales: {\n        y: { title: { display: true, text: `Price (${currency})` }, beginAtZero: false },\n        x: { title: { display: true, text: 'Date' } }\n      }\n    }\n  };\n\n  return [{ json: { hasData: true, chartConfig, chatId, caption } }];\n\n} else {\n  // plot operation\n  const validItems = items.filter(i => i.price != null && i.price !== '' && i.url);\n\n  if (validItems.length === 0) {\n    return [{ json: { hasData: false, chatId, response: 'No price history data yet.\\n\\nTrack products with /deals track <url> and wait for price checks to build up data.' } }];\n  }\n\n  const byProduct = {};\n  for (const item of validItems) {\n    const url = item.url;\n    if (!byProduct[url]) {\n      byProduct[url] = { name: item.product_name || url, points: [] };\n    }\n    byProduct[url].points.push({ date: item.date, price: Number(item.price) });\n  }\n\n  for (const key of Object.keys(byProduct)) {\n    byProduct[key].points.sort((a, b) => a.date.localeCompare(b.date));\n  }\n\n  const allDates = [...new Set(validItems.map(i => i.date))].sort();\n\n  const colors = [\n    'rgb(54, 162, 235)', 'rgb(255, 99, 132)', 'rgb(75, 192, 192)',\n    'rgb(255, 159, 64)', 'rgb(153, 102, 255)', 'rgb(255, 205, 86)',\n    'rgb(201, 203, 207)', 'rgb(0, 128, 0)'\n  ];\n\n  const products = Object.values(byProduct);\n  const datasets = products.map((prod, idx) => {\n    const dateMap = {};\n    for (const p of prod.points) { dateMap[p.date] = p.price; }\n    const data = allDates.map(d => dateMap[d] !== undefined ? dateMap[d] : null);\n\n    return {\n      label: prod.name,\n      data,\n      borderColor: colors[idx % colors.length],\n      fill: false,\n      tension: 0.3,\n      spanGaps: true,\n      pointRadius: 2\n    };\n  });\n\n  const chartConfig = {\n    type: 'line',\n    data: { labels: allDates, datasets },\n    options: {\n      plugins: {\n        title: { display: true, text: 'Price Tracker \\u2014 All Products', font: { size: 16 } },\n        legend: { display: true, position: 'bottom' }\n      },\n      scales: {\n        y: { title: { display: true, text: `Price (${currency})` }, beginAtZero: false },\n        x: { title: { display: true, text: 'Date' } }\n      }\n    }\n  };\n\n  const dateRange = `${allDates[0]} \\u2014 ${allDates[allDates.length - 1]}`;\n  const caption = `\\ud83d\\udcca *Price Tracker* (${products.length} product${products.length === 1 ? '' : 's'})\\n${dateRange}\\n${validItems.length} total data points`;\n\n  return [{ json: { hasData: true, chatId, chartConfig, caption } }];\n}"
+        "jsCode": "const items = $input.all().map(i => i.json);\nconst operation = $('Parse Command').first().json.operation;\nconst chatId = $('Parse Command').first().json.chatId;\nconst currency = $('Config').first().json.currency;\n\nif (operation === 'history') {\n  const identifier = ($('Parse Command').first().json.identifier || '').toLowerCase();\n  const matched = items.filter(i => {\n    const name = (i.product_name || '').toLowerCase();\n    const url = (i.url || '').toLowerCase();\n    return name.includes(identifier) || url.includes(identifier);\n  });\n\n  if (matched.length === 0) {\n    return [{ json: { hasData: false, chatId, response: `No price history found for \"${identifier}\".\\n\\nUse /deals tracked to see your tracked items.` } }];\n  }\n\n  const dataPoints = matched\n    .filter(i => i.price != null && i.price !== '')\n    .map(i => ({ date: i.date, price: Number(i.price) }))\n    .sort((a, b) => a.date.localeCompare(b.date));\n\n  const productName = matched[0].product_name || identifier;\n\n  if (dataPoints.length < 2) {\n    return [{ json: { hasData: false, chatId, response: `Only ${dataPoints.length} data point${dataPoints.length === 1 ? '' : 's'} for \"${productName}\".\\n\\nWait for more price checks to build a chart.` } }];\n  }\n\n  const prices = dataPoints.map(d => d.price);\n  const current = prices[prices.length - 1];\n  const first = prices[0];\n  const low = Math.min(...prices);\n  const high = Math.max(...prices);\n  const changePct = (((current - first) / first) * 100).toFixed(1);\n  const arrow = current < first ? '\\ud83d\\udcc9' : current > first ? '\\ud83d\\udcc8' : '\\u27a1\\ufe0f';\n\n  const caption = `\\ud83d\\udcca ${productName}\\n\\n\\ud83d\\udcb0 Current: ${current} ${currency}\\n${arrow} Change: ${changePct > 0 ? '+' : ''}${changePct}% since ${dataPoints[0].date}\\n\\ud83d\\udcc9 Low: ${low} ${currency} | \\ud83d\\udcc8 High: ${high} ${currency}\\n\\ud83d\\udcca ${dataPoints.length} data points (${dataPoints[0].date} \\u2014 ${dataPoints[dataPoints.length - 1].date})`;\n\n  const chartConfig = {\n    type: 'line',\n    data: {\n      labels: dataPoints.map(d => d.date),\n      datasets: [{\n        label: productName,\n        data: dataPoints.map(d => d.price),\n        fill: true,\n        borderColor: 'rgb(54, 162, 235)',\n        backgroundColor: 'rgba(54, 162, 235, 0.1)',\n        tension: 0.3,\n        pointRadius: 3\n      }]\n    },\n    options: {\n      plugins: {\n        title: { display: true, text: `${productName} \\u2014 Price History`, font: { size: 16 } },\n        legend: { display: false }\n      },\n      scales: {\n        y: { title: { display: true, text: `Price (${currency})` }, beginAtZero: false },\n        x: { title: { display: true, text: 'Date' } }\n      }\n    }\n  };\n\n  return [{ json: { hasData: true, chartConfig, chatId, caption } }];\n\n} else {\n  // plot operation\n  const validItems = items.filter(i => i.price != null && i.price !== '' && i.url);\n\n  if (validItems.length === 0) {\n    return [{ json: { hasData: false, chatId, response: 'No price history data yet.\\n\\nTrack products with /deals track <url> and wait for price checks to build up data.' } }];\n  }\n\n  const byProduct = {};\n  for (const item of validItems) {\n    const url = item.url;\n    if (!byProduct[url]) {\n      byProduct[url] = { name: item.product_name || url, points: [] };\n    }\n    byProduct[url].points.push({ date: item.date, price: Number(item.price) });\n  }\n\n  for (const key of Object.keys(byProduct)) {\n    byProduct[key].points.sort((a, b) => a.date.localeCompare(b.date));\n  }\n\n  const allDates = [...new Set(validItems.map(i => i.date))].sort();\n\n  const colors = [\n    'rgb(54, 162, 235)', 'rgb(255, 99, 132)', 'rgb(75, 192, 192)',\n    'rgb(255, 159, 64)', 'rgb(153, 102, 255)', 'rgb(255, 205, 86)',\n    'rgb(201, 203, 207)', 'rgb(0, 128, 0)'\n  ];\n\n  const products = Object.values(byProduct);\n  const datasets = products.map((prod, idx) => {\n    const dateMap = {};\n    for (const p of prod.points) { dateMap[p.date] = p.price; }\n    const data = allDates.map(d => dateMap[d] !== undefined ? dateMap[d] : null);\n\n    return {\n      label: prod.name,\n      data,\n      borderColor: colors[idx % colors.length],\n      fill: false,\n      tension: 0.3,\n      spanGaps: true,\n      pointRadius: 2\n    };\n  });\n\n  const chartConfig = {\n    type: 'line',\n    data: { labels: allDates, datasets },\n    options: {\n      plugins: {\n        title: { display: true, text: 'Price Tracker \\u2014 All Products', font: { size: 16 } },\n        legend: { display: true, position: 'bottom' }\n      },\n      scales: {\n        y: { title: { display: true, text: `Price (${currency})` }, beginAtZero: false },\n        x: { title: { display: true, text: 'Date' } }\n      }\n    }\n  };\n\n  const dateRange = `${allDates[0]} \\u2014 ${allDates[allDates.length - 1]}`;\n  const caption = `\\ud83d\\udcca Price Tracker (${products.length} product${products.length === 1 ? '' : 's'})\\n${dateRange}\\n${validItems.length} total data points`;\n\n  return [{ json: { hasData: true, chatId, chartConfig, caption } }];\n}"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1457,8 +1487,8 @@
         "chatId": "={{ $('Build Chart Data').first().json.chatId }}",
         "binaryData": true,
         "additionalFields": {
-          "caption": "={{ $('Build Chart Data').first().json.caption }}",
-          "parse_mode": "Markdown"
+          "caption": "={{ String(($('Build Chart Data').first().json.caption) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
+          "parse_mode": "HTML"
         }
       },
       "type": "n8n-nodes-base.telegram",

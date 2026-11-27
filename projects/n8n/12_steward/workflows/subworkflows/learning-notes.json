@@ -163,9 +163,10 @@
     {
       "parameters": {
         "chatId": "={{ $('Config').first().json.chatId }}",
-        "text": "=\ud83d\udcda Learning Notes\n\n{{ $json.output.summary }}",
+        "text": "=\ud83d\udcda Learning Notes\n\n{{ String(($json.output.summary) ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "type": "n8n-nodes-base.telegram",
