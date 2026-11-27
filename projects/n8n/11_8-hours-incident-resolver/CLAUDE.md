@@ -13,7 +13,7 @@ Every 8 Hours → Read FailedItems → Prepare Items → Loop Over Items
 **Per item in loop:**
 ```
 retry_count < 3?
-├─ YES → Calculate Delay → Wait → Execute Retry via API → Poll Loop → If Success?
+├─ YES → Calculate Delay → Wait → Execute Retry via API → (poll only if unfinished) → If Success?
 │                                                              ├─ YES → Archive → Delete → Loop
 │                                                              └─ NO  → Update retry_count → Loop
 └─ NO  → Mark Escalated → Update Sheet → Telegram Alert → Loop
@@ -24,9 +24,10 @@ retry_count < 3?
 **Why `_rowIndex`?** Google Sheets delete shifts rows up. Without tracking original row numbers, deleting row 5 makes former row 6 become new row 5, causing wrong deletions.
 
 **Solution:**
-1. Assign `_rowIndex` at fetch time (data row = JS index + 2, since row 1 is header)
+1. Assign `_rowIndex` at fetch time, from the `row_number` the read reports
 2. Sort DESC before processing (delete row 10 first, then row 5)
-3. Use `startRowNumber` in delete operation
+3. The delete takes it as `startIndex` (with `numberToDelete: 1`). The node ignores any other key: until
+   2026-11-27 it was `options.startRowNumber`, so every delete hit the default, row 2.
 
 The "Prepare Items" node does all three: assigns indices, filters, and sorts in one step.
 
@@ -41,6 +42,20 @@ POST /api/v1/executions/{execution_id}/retry
 
 - **API Retry** preserves original trigger data (Gmail message, webhook payload)
 - **Execute Workflow** loses trigger context - the retry would start with empty input
+- The body sends `loadWorkflow: true`: the retry runs the workflow as saved now, so a fix landed since
+  the failure applies (a probe on 2026-11-27 retried a failed run after its throw was removed, and it succeeded).
+- **The call waits for the run and returns it**, so the response's `status` is the outcome. Never poll
+  the new run for success: a workflow with `saveDataSuccessExecution: none` deletes it on success, and
+  a GET returns 404. The original run's `retrySuccessId` is the signal that survives, and the poll
+  reads it for the rare retry that comes back unfinished.
+
+**What it picks up is decided upstream.** The error handler writes `status`, and the resolver selects
+`pending_retry` + `is_retryable`. A sub-workflow run and the resolver's own run arrive as
+`needs_review` (`10_error-handler/CLAUDE.md`). The live workflow must be named `8-hour Task
+Resolver`, because that name is how the handler recognizes the resolver's own failures. The `status`
+values are `pending_retry` (queued), `needs_review` (a person decides), `retry_failed` (one failed
+attempt, counted on the original's row), `escalated` (three retries spent) and `outdated` (too old to retry: on 2026-11-27, the 234-row backlog of runs n8n had already
+pruned or that no longer need retrying).
 
 ---
 
@@ -64,6 +79,11 @@ POST /api/v1/executions/{execution_id}/retry
 Open workflow and select the "n8n API" credential in both HTTP Request nodes:
 - "Execute Retry via API"
 - "Poll Execution Status"
+
+Every other placeholder needs a live value too: `YOUR_N8N_INSTANCE` in both URLs,
+`YOUR_FAILEDITEMS_SHEET_ID`, `YOUR_ALLTIME_LOGS_SHEET_ID`, `YOUR_CHAT_ID_1`, and the Sheets and Telegram
+credentials. An import that skips one stays broken without a word, and the live copy did until
+2026-11-27.
 
 ### 4. Set Error Handler as Default
 
@@ -92,8 +112,10 @@ n8n is in Docker but URL uses localhost. Change to `host.docker.internal:5678`.
 ### API returns 401 Unauthorized
 API key invalid or credential not linked. Recreate API key and re-link credential.
 
-### Execution times out (30 polls = 5 min)
-Increase threshold in "Should Continue Polling?" node (e.g., `poll_count < 60` for 10 min).
+### Execution times out
+The retry call itself waits up to 10 min (`Execute Retry via API` timeout); past that the node fails and
+the resolver's own run alerts CODE RED. A retry that comes back unfinished (a Wait over 65 s) is polled
+for 5 min (`POLL_DEADLINE_MS` in "Evaluate Poll"), then counts as a failed attempt.
 
 ### Retry starts but fails again
 Underlying issue not resolved. Check the new execution's error for root cause.

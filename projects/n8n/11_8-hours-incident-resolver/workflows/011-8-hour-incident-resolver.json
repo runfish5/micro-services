@@ -55,7 +55,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Prepare Items: assign indices, filter, sort DESC\nconst items = $input.all().map((item, index) => ({\n  json: {\n    ...item.json,\n    _rowIndex: index + 2  // row 1 = header\n  }\n}));\n\n// Filter: status=pending_retry AND is_retryable=true (handles string or boolean)\nconst filtered = items.filter(item =>\n  item.json.status === 'pending_retry' &&\n  (item.json.is_retryable === 'true' || item.json.is_retryable === true)\n);\n\n// Sort by _rowIndex DESC (prevent row shift on delete)\nreturn filtered.sort((a, b) => b.json._rowIndex - a.json._rowIndex);"
+        "jsCode": "// Prepare Items: keep each row's sheet row, filter, sort DESC\nconst items = $input.all().map((item) => ({\n  json: {\n    ...item.json,\n    _rowIndex: item.json.row_number  // the sheet row Read FailedItems reports\n  }\n}));\n\n// Filter: status=pending_retry AND is_retryable=true (handles string or boolean)\nconst filtered = items.filter(item =>\n  item.json.status === 'pending_retry' &&\n  (item.json.is_retryable === 'true' || item.json.is_retryable === true)\n);\n\n// Sort by _rowIndex DESC (prevent row shift on delete)\nreturn filtered.sort((a, b) => b.json._rowIndex - a.json._rowIndex);"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -141,12 +141,16 @@
         "url": "=https://YOUR_N8N_INSTANCE.up.railway.app/api/v1/executions/{{ $json.execution_id }}/retry",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"loadWorkflow\": true }",
         "options": {
           "response": {
             "response": {
               "neverError": true
             }
-          }
+          },
+          "timeout": 600000
         }
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -166,7 +170,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Extract ID - Step 1 of polling sequence\n// Extracts execution ID from API response and initializes polling state\n// No credentials needed - just data manipulation\n\nconst item = $('Loop Over Items').item.json;\nconst apiResponse = $input.first().json;\nconst newRetryCount = Number(item.retry_count || 0) + 1;\n\n// Retry API returns id at root level, not inside data\nconst newExecutionId = apiResponse.id;\n\nreturn [{\n  json: {\n    ...item,\n    retry_count: newRetryCount,\n    last_retry_at: new Date().toISOString(),\n    new_execution_id: newExecutionId || null,\n    api_call_succeeded: !!newExecutionId,\n    poll_count: 0,\n    is_done: !newExecutionId  // If no ID, we're done (failed to start)\n  }\n}];"
+        "jsCode": "// The retry call waits for the run and returns it, so its status is the outcome. A run that pauses (a\n// Wait over 65 s) comes back unfinished, and Evaluate Poll takes over. No id: the retry never started.\nconst item = $('Loop Over Items').item.json;\nconst res = $input.first().json;\nconst FINISHED = ['success', 'error', 'crashed', 'canceled'];\nconst newExecutionId = res.id || null;\nconst status = newExecutionId ? String(res.status || 'unknown') : 'api_failed';\n\nreturn [{\n  json: {\n    ...item,\n    retry_count: Number(item.retry_count || 0) + 1,\n    last_retry_at: new Date().toISOString(),\n    new_execution_id: newExecutionId,\n    execution_status: status,\n    is_done: !newExecutionId || FINISHED.includes(status)\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -180,7 +184,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "=https://YOUR_N8N_INSTANCE.up.railway.app/api/v1/executions/{{ $json.new_execution_id }}",
+        "url": "=https://YOUR_N8N_INSTANCE.up.railway.app/api/v1/executions/{{ $json.execution_id }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -208,7 +212,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Evaluate Poll - Check if execution is finished and increment counter\n// Sets is_done flag for loop control\n\nconst itemData = $('Extract ID').item.json;\nconst pollResponse = $input.first().json;\nconst currentPollCount = Number(itemData.poll_count) || 0;\n\n// If API call failed (no execution ID), preserve the failed state\nif (!itemData.api_call_succeeded) {\n  return [{\n    json: {\n      ...itemData,\n      poll_count: currentPollCount + 1,\n      is_done: true,\n      execution_status: 'api_failed',\n      execution_finished: false\n    }\n  }];\n}\n\n// Check if execution is finished (success, error, or finished flag)\nconst executionStatus = pollResponse.status || 'unknown';\nconst isFinished = pollResponse.finished === true;\nconst isDone = executionStatus === 'success' || executionStatus === 'error' || isFinished;\n\nreturn [{\n  json: {\n    ...itemData,\n    poll_count: currentPollCount + 1,\n    is_done: isDone,\n    execution_status: executionStatus,\n    execution_finished: isFinished\n  }\n}];"
+        "jsCode": "// Polls the original run, not the retry: a workflow that saves no successful runs deletes the retry\n// when it succeeds, and the original's retrySuccessId survives. A failed retry leaves it unset, so the\n// poll ends at the deadline and counts as a failed attempt.\nconst item = $('Extract ID').item.json;\nconst original = $input.first().json;\nconst POLL_DEADLINE_MS = 5 * 60 * 1000;\nconst succeeded = String(original.retrySuccessId || '') === String(item.new_execution_id);\nconst timedOut = !succeeded && Date.now() - Date.parse(item.last_retry_at) > POLL_DEADLINE_MS;\n\nreturn [{\n  json: {\n    ...item,\n    is_done: succeeded || timedOut,\n    execution_status: succeeded ? 'success' : timedOut ? 'timeout' : 'running'\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -236,15 +240,6 @@
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
-              }
-            },
-            {
-              "id": "continue-polling-condition-2",
-              "leftValue": "={{ $json.poll_count }}",
-              "rightValue": 30,
-              "operator": {
-                "type": "number",
-                "operation": "lt"
               }
             }
           ],
@@ -274,19 +269,6 @@
       "id": "wait-10s-node-001",
       "name": "Wait 10s",
       "webhookId": "polling-wait-10s-webhook"
-    },
-    {
-      "parameters": {
-        "jsCode": "// Evaluate Result - Final evaluation before routing to success/failure\n// Determines retry_success based on final execution status\n\nconst itemData = $json;\n\n// Check if retry truly succeeded\nconst executionStatus = itemData.execution_status || 'unknown';\nconst isFinished = itemData.execution_finished === true;\nconst retrySuccess = executionStatus === 'success' && isFinished;\n\n// Handle timeout case (30 polls = 5 minutes)\nconst timedOut = itemData.poll_count >= 30 && !itemData.is_done;\nconst finalStatus = timedOut ? 'timeout' : executionStatus;\n\nreturn [{\n  json: {\n    ...itemData,\n    retry_success: retrySuccess,\n    execution_status: finalStatus\n  }\n}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        10832,
-        1920
-      ],
-      "id": "evaluate-result-node-001",
-      "name": "Evaluate Result"
     },
     {
       "parameters": {
@@ -339,17 +321,17 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "1EuwgFyv-WnXmlDslGT6OhxVGl3qNV5-jQCYQLFx6CC8",
+          "value": "YOUR_ALLTIME_LOGS_SHEET_ID",
           "mode": "list",
           "cachedResultName": "🚩All-Time Logs",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1EuwgFyv-WnXmlDslGT6OhxVGl3qNV5-jQCYQLFx6CC8/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_ALLTIME_LOGS_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": "gid=0",
           "mode": "list",
           "cachedResultName": "Sheet1",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1EuwgFyv-WnXmlDslGT6OhxVGl3qNV5-jQCYQLFx6CC8/edit#gid=0"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_ALLTIME_LOGS_SHEET_ID/edit#gid=0"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -389,9 +371,9 @@
           "cachedResultName": "FailedItems",
           "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FAILEDITEMS_SHEET_ID/edit#gid=0"
         },
-        "options": {
-          "startRowNumber": "={{ $('Prepare Archive Record').first().json._rowIndex }}"
-        }
+        "toDelete": "rows",
+        "startIndex": "={{ $('Prepare Archive Record').item.json._rowIndex }}",
+        "numberToDelete": 1
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4,
@@ -561,9 +543,10 @@
     {
       "parameters": {
         "chatId": "YOUR_CHAT_ID_1",
-        "text": "=🚨 ESCALATION: 3 retries exhausted\n\nWorkflow: {{ $json.workflow_name }}\nNode: {{ $json.failed_node }}\nError: {{ $json.error_message }}\n\nExecution ID: {{ $json.execution_id }}\nError Type: {{ $json.error_type }}\n\n⚠️ Manual intervention required",
+        "text": "=🚨 ESCALATION: 3 retries exhausted\n\nWorkflow: {{ String($json.workflow_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\nNode: {{ String($json.failed_node ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\nError: {{ String($json.error_message ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n\nExecution ID: {{ $json.execution_id }}\nError Type: {{ $json.error_type }}\n\n⚠️ Manual intervention required",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "type": "n8n-nodes-base.telegram",
@@ -599,7 +582,7 @@
     },
     {
       "parameters": {
-        "content": "### Retry Path\nretry_count < 3\n→ Calculate Delay (based on Groq calls)\n→ Wait (dynamic, 60-187s)\n→ Execute Retry via API\n→ Extract ID (initialize polling state)\n→ Polling Loop (see Polling Note)",
+        "content": "### Retry Path\nretry_count < 3\n→ Calculate Delay (based on Groq calls)\n→ Wait (dynamic, 60-187s)\n→ Execute Retry via API\n→ Extract ID (the retry's own status)\n→ Polling Loop only if unfinished (see Polling Note)",
         "height": 208,
         "width": 424
       },
@@ -629,7 +612,7 @@
     },
     {
       "parameters": {
-        "content": "### Robust Polling Loop (10s intervals)\n\n**Flow:**\n```\nExtract ID → Poll Execution Status → Evaluate Poll\n               ↑                          ↓\n          Wait 10s  ←←←  Should Continue Polling?\n                              ↓ (FALSE)\n                         Evaluate Result → If Retry Success?\n```\n\n**Why polling loop?**\n- Fast executions: exits immediately when done\n- Slow executions: waits up to 5 min (30 polls × 10s)\n- Old 30s fixed wait was fragile\n\n**Nodes:**\n1. **Extract ID**: Get exec ID, init poll_count=0, is_done=false\n2. **Poll Execution Status**: HTTP GET (uses httpHeaderAuth)\n3. **Evaluate Poll**: Check if done, increment counter\n4. **Should Continue Polling?**: !is_done && poll_count < 30\n5. **Wait 10s**: Loop delay (TRUE branch loops back)\n6. **Evaluate Result**: Final status for routing",
+        "content": "### Polling Loop (only for an unfinished retry)\n\n**Flow:**\n```\nExtract ID → Should Continue Polling? → (FALSE) If Retry Success?\n        TRUE ↓\n      Wait 10s → Poll Execution Status → Evaluate Poll → (back to Should Continue Polling?)\n```\n\n**Why it is rare:** the retry call waits for the run and returns its status. Only a run that pauses on a Wait over 65 s comes back unfinished.\n\n**Nodes:**\n1. **Extract ID**: the retry's id and status, is_done when finished\n2. **Should Continue Polling?**: !is_done\n3. **Wait 10s** → **Poll Execution Status**: GET the original run (its retrySuccessId survives a workflow that saves no successes)\n4. **Evaluate Poll**: success, or timeout 5 min after the retry",
         "height": 424,
         "width": 400
       },
@@ -744,7 +727,7 @@
       "main": [
         [
           {
-            "node": "Poll Execution Status",
+            "node": "Should Continue Polling?",
             "type": "main",
             "index": 0
           }
@@ -784,7 +767,7 @@
         ],
         [
           {
-            "node": "Evaluate Result",
+            "node": "If Retry Success?",
             "type": "main",
             "index": 0
           }
@@ -796,17 +779,6 @@
         [
           {
             "node": "Poll Execution Status",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Evaluate Result": {
-      "main": [
-        [
-          {
-            "node": "If Retry Success?",
             "type": "main",
             "index": 0
           }
@@ -912,5 +884,9 @@
   "pinData": {},
   "meta": {
     "instanceId": "09a80676641fdc883fcaa67648f06322bebbd00adb281b1cf481107091bcc026"
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
   }
 }
