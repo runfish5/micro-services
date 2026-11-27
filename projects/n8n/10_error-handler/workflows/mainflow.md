@@ -36,6 +36,7 @@ Error Trigger → Runner/Infra Down? ──TRUE──┬─> 🚨 Runner-Proof A
 | **🚨 Runner-Proof Alert** | Telegram alert built with **expressions only** (no Code node). Survives a task-runner outage — the normal pipeline can't, because it starts with Code nodes that time out when the runner is down |
 | **📧 Runner-Proof Email** | Same runner-proof alert via Gmail (reuses the `Gmail OAuth` credential; recipient `YOUR_ALERT_EMAIL`). Parallel to the Telegram node off the TRUE branch, so both get the raw error data |
 | **📧 Email Alert** | Mirrors the normal rich alert to email. Fed from `Format Telegram Alert` (`fullMessage`) so it sends the complete message in one email (no 4096-char chunking). Reuses `Gmail OAuth` |
+| **Label Alert Email → Archive Alert Email** | Both alert emails get the `n8n-alert` label (`YOUR_ALERT_LABEL_ID`) and leave the inbox: the email is the record, Telegram the live channel. Both continue on error |
 | **Prepare & Classify Error** | Single Code node: extracts execution context (failed node, error message, retry_input, attachment count), then classifies error type/severity/retryability, calculates LLM cost estimate, checks auto-retry registry |
 | **IF: Rate Limit Auto-Retry?** | Checks if error_type is rate_limit AND workflow is in auto-retry registry |
 | **Extract Config for Retry** | Extracts original Config values from failed execution's runData + adds rate_limit_wait_seconds |
@@ -47,7 +48,7 @@ Error Trigger → Runner/Infra Down? ──TRUE──┬─> 🚨 Runner-Proof A
 | **Append to FailedItems** | Logs to Google Sheets with upsert on execution_id. Continues on error, so a dead Sheets credential cannot swallow the alert |
 | **Check Dead Credential** | `error_type` is `auth_error` → look up the dead credential |
 | **Recall / Remember Dead Credential** | Data table `dead_credentials`: when this credential last failed, then stamp it now |
-| **Format Telegram Alert** | Builds message with severity emoji, LLM cost info. A dead credential gets one plain "reconnect X" message the first time in 36 h, and nothing on Telegram after |
+| **Format Telegram Alert** | Builds message with severity emoji, and LLM cost info only for a node with a known cost. A sub-workflow's failure (`child_execution_id` set) gets one Telegram line naming where the parent stopped and the child's execution; the email keeps the full message. A dead credential gets one plain "reconnect X" message the first time in 36 h, and nothing on Telegram after |
 | **Split Long Message** | Chunks messages over 4000 chars for Telegram limit; sends nothing when the message is empty |
 | **Loop Over Chunks** | Sends each chunk as `[1/N]`, `[2/N]`, etc. |
 

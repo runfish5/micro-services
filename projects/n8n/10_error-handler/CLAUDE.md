@@ -21,10 +21,10 @@ matching remains the fallback for `NodeOperationError`, which carries no code.
 
 | Type | Severity | Retryable | Trigger |
 |------|----------|-----------|---------|
-| `handler_blind` | critical | No | **This workflow** could not find the error in the trigger payload |
+| `handler_blind` | critical | No | **This workflow** could not find the error in the trigger payload. A failed trigger with an empty `trigger.error` says so and gets the action `open_the_failed_trigger` |
 | `auth_error` | critical | No | `401`/`403`, credential issues |
 | `rate_limit` | high | Yes | `429`, quota exceeded |
-| `config_error` | high | No | `404` — a wrong id, never a transient |
+| `config_error` | high | No | `404` (a wrong id, never a transient), or a node parameter never set (`columns.schema is required`, *Could not get parameter*) |
 | `network_error` | high | Yes | `5xx`/`522`/`408`/`ECONN*`, timeout, *timed out*, task runner not matched |
 | `llm_schema_error` | high | Yes | "doesn't fit required format", "output parser", "failed to parse" |
 | `validation_error` | medium | No | `400`, missing required fields |
@@ -34,7 +34,19 @@ matching remains the fallback for `NodeOperationError`, which carries no code.
 
 Non-retryable rows are written with `status: needs_review`, not `pending_retry` — the resolver
 selects on **both** `status === 'pending_retry'` and `is_retryable === true`, and `status` used to
-be hardcoded for every row regardless of type.
+be hardcoded for every row regardless of type. Two retryable runs are `needs_review` too: a
+sub-workflow run (`execution_mode: integrated`), and the resolver's own run (`is_resolver_failure`, the one
+place its name is spelled). The resolver never retries a sub-workflow run alone. If its parent failed, the
+parent's retry re-runs it. If the parent went on, the failure waits for a person, because the handler runs
+while the parent is still running and cannot tell the two cases apart. A failed retry (`execution_mode:
+retry`) is `retry_failed`: the original's row counts the attempt, and queuing the retry too would fork it.
+
+**A sub-workflow's failure is a flag, not a type.** The parent's error carries the child's
+`workflowId`/`executionId`, and the child's own run already alerted with the cause. The parent row keeps
+the error's own type (a child's 429 still auto-retries the parent, a child's dead credential still
+alerts once). Only its Telegram text shrinks, to one line naming where the parent stopped and the child's
+execution. The email keeps the full message. `FailedItems` has no `child_*` column, so the row does not
+carry the child's ids.
 
 ### Absence is not a diagnosis
 
@@ -49,7 +61,9 @@ Three rules earned by that, all load-bearing:
 
 1. **A missing value may become `unknown`; it may never become a specific cause.** If the handler
    cannot see the error, that *is* the incident → `handler_blind`, which names the payload keys it
-   did find, so the next n8n upgrade that moves the shape says so on day one.
+   did find, so the next n8n upgrade that moves the shape says so on day one. The same holds for
+   the alert's fields: an attachment count no node reported is unknown, and the alert prints the
+   attachment and LLM-call lines only for a failed node with a known cost.
 2. **`llm_schema_error` must stay above `parse_error` and `validation_error`.** *"doesn't fit
    required format"* contains `required`, and *"failed to parse"* contains `parse` — either branch
    swallows it, and the type silently goes back to being unreachable.
@@ -62,13 +76,11 @@ Verified against the 285-failure retained corpus on 2026-08-12: `llm_schema_erro
 `parse_error` 2 — across 36 distinct fingerprints, where the old code produced one signature
 per node.
 
-### Telegram alerts strip Markdown
+### Telegram alerts are HTML, escaped in the Telegram node
 
-Every interpolated value passes through `.replace(/[_*\[\]`~]/g,'')`. n8n's Telegram node defaults
-to legacy Markdown, where `_ * [` and `` ` `` open an entity and **one** unbalanced character fails
-the whole `sendMessage` — which is how the runner-proof branch lost 22 alerts during the outage it
-exists for. This became load-bearing the moment `error_message` started carrying real error text
-instead of one fixed, punctuation-free sentence; workflow names alone (`04_inbox-…`) would break it.
+`Format Telegram Alert` outputs raw text, and the email gets it unchanged. Every Telegram node sets
+`parse_mode: HTML` and escapes `& < >` in each interpolated value. The runner-proof alert stays
+expression-only. The root rule and why it matters: root `CLAUDE.md`, *Telegram text*.
 
 ### A dead credential: one Telegram alert, and no alert path through it
 
@@ -93,11 +105,15 @@ names the `credential` (from the message, else the failed node).
   see it.
 - The handler itself is unbound on purpose (self-binding would loop). Its own failures are
   therefore not logged. If that matters, bind it to a second, minimal handler.
-- `Send Auto-Retry Alert`, `CODE RED Alert`, `Format Telegram Alert` and the runner-proof alert
-  send Telegram Markdown: literal text in them must not contain `_`, `*`, backtick or `[` either.
 - The auto-retry calls the failed workflow with `smart-folder2table` inputs. For any other
   workflow that retry does nothing useful.
-- The resolver (`11_8-hours-incident-resolver`) is `active: false`.
+- The resolver (`11_8-hours-incident-resolver`) is active since 2026-11-27.
+- A sub-workflow failure its parent went past is never retried automatically, for example
+  `smart-CRM-fill` calling `contact-memory-update` without waiting. It has three cases: the parent
+  failed (its retry covers it), the parent went on and the child is a side-effect write (a retry would
+  be right), and the parent is a harness or only wanted the result (a retry wastes calls). To tell
+  them apart, the resolver would read the parent's status at retry time
+  (`data.parentExecution.executionId`).
 
 ## LLM Cost Estimation
 
