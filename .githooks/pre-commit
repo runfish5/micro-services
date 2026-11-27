@@ -1,0 +1,4 @@
+#!/bin/sh
+# The repo is public: refuse a commit that stages a live value. Enable once per clone:
+#   git config core.hooksPath .githooks
+exec node scripts/scan-staged.js

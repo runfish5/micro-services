@@ -225,7 +225,7 @@ Rules, constraints and the case table: `CLAUDE.md` (Ledger Grain) and `README.md
 | Source | Fields |
 |--------|--------|
 | **LLM** (Extract Invoice Data) | `counterparty_name`, `invoice_date`, `currency_code`, `invoice_number`, `total_amount_due`, `tax_amount`, `discount_amount`, `due_date_or_payment_terms`, `payment_method`, `payment_reference`, `date_paid`, `purchase_order_number`, `accounting_category` |
-| **Node** (Build Email Context) | `email_id`, `attachment_count` |
+| **Node** (Build Email Context) | `contact_email`, `attachment_count` |
 
 > **Prepare Ledger Row** (Code node) flattens the LLM output + Build Email Context fields into a single flat JSON object, enabling "Upsert Ledger Row in Sheets" to use Auto-Map mode (resilient to Google Sheets re-selection in the n8n UI).
 

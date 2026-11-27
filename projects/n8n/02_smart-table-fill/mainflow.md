@@ -220,35 +220,17 @@ Depth 1 is automated mail (notifications, receipts, alerts): by the classifier's
 A paced version of **Extract Data from String**: `llm_rate_limit` calls, then a pause of
 `llm_rate_delay` seconds, repeated. Two uses:
 
-1. **Standalone and tutorial copies, on by default.** Someone who downloads smart-table-fill on a
-   free LLM tier has no error handler behind it. For them the slow, safe path is the right default.
-   That clutter is unavoidable there, and it belongs in the repo.
-2. **Recovery on a full lab.** Here the normal path stays fast, and the error handler reaches for
-   this block only after a rate-limit failure was logged.
-
-On this instance it is not needed in the normal path. If a copy exists there, it stays deactivated.
+Its one use: **standalone and tutorial copies, on by default.** Someone who downloads
+smart-table-fill on a free LLM tier has no error handler behind it. For them the slow, safe path is
+the right default. That clutter is unavoidable there, and it belongs in the repo. On this instance it
+is not needed: the error handler retries nothing itself (since 2026-11-27), and a rate-limited run
+gets its `FailedItems` row and the resolver's API retry like any other failure.
 
 **Status:** documented in January (commit 323e778), but the JSON was never committed and is not on
-the instance. The pacing that does exist is smart-folder2table's `rate_limit_wait_seconds`, driven by
-the error handler's auto-retry registry.
+the instance. The pacing that does exist is smart-folder2table's `rate_limit_wait_seconds`, set by
+hand.
 
 **File (planned):** `workflows/subworkflows/llm-extract-rate-limited.json`.
-
-#### Where it sits
-
-```
-smart-table-fill (fast: all batches at once)
-       ↓ rate_limit error (429)
-010-error-handler → Prepare & Classify Error (error_type = rate_limit)
-       ↓ workflow in AUTO_RETRY_REGISTRY
-Wait (retry_after_seconds from the error, default 60s)
-       ↓
-llm-extract-rate-limited (slow: llm_rate_limit calls, then wait llm_rate_delay, repeat)
-```
-
-Same pattern as the existing smart-folder2table entry in the registry ("start fast, adapt on error",
-see `10_error-handler/workflows/mainflow.md` § Auto-Retry Registry). The normal path stays fast;
-only a failed run pays for the waiting.
 
 #### Planned flow
 

@@ -56,7 +56,7 @@ These settings reference environment-specific IDs that are cleared on import:
 2. Sheet → `FailedItems`
 3. Column to Match On → `execution_id`
 
-**Send Telegram Alert** / **CODE RED Alert** / **Send Auto-Retry Alert**
+**Send Telegram Alert** / **CODE RED Alert**
 - Chat ID → your Telegram chat ID
 
 ---

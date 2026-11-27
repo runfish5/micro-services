@@ -15,6 +15,8 @@ This repository is **PUBLIC**. Never commit:
 
 Use placeholder values (e.g., `CREDENTIAL_ID_TELEGRAM`, `YOUR_CHAT_ID_1`) in all committed files.
 Actual values belong in `.env` files (already gitignored) or in the n8n instance directly.
+`.githooks/pre-commit` runs `scripts/scan-staged.js` and refuses a commit that stages one of
+these. Enable it once per clone: `git config core.hooksPath .githooks`.
 
 ## Git — don't commit or push by default
 

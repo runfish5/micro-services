@@ -64,7 +64,7 @@
             {
               "id": "spreadsheet-id",
               "name": "spreadsheet_id",
-              "value": "1si4ZYujqQBnKOTJPi-C7oBuWyS0xri_sZSVQ5hbIjRQ",
+              "value": "YOUR_ENTRIES_SPREADSHEET_ID",
               "type": "string"
             },
             {

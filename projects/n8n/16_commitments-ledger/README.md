@@ -339,7 +339,7 @@ undo anything.
 - **An unparseable `charge_date` never reopens.** Missing data is a reason to leave a claim
   alone, not to overturn it.
 
-Matching runs on `match_hints` against `counterparty_name` **and** `email_id`. The name is
+Matching runs on `match_hints` against `counterparty_name` **and** `contact_email`. The name is
 LLM-extracted from whatever the letterhead said — "TalkTalk", "Talk Talk AG", "talktalk" — which
 is exactly why `match_hints` exists; the address is the more reliable half.
 
@@ -366,7 +366,7 @@ What it will do, once per month:
 
 1. Read `Commitments` where `status = active` and the row is valid for the period.
 2. Read `Billing_Ledger` rows in the period.
-3. Match on `match_hints` against `counterparty_name` and `email_id` — `email_id` is the more
+3. Match on `match_hints` against `counterparty_name` and `contact_email` — `contact_email` is the more
    reliable of the two, being a real address rather than an LLM's reading of a letterhead.
 4. Report three things, all of them a question rather than an action:
    - **Missing** — commitment active, charge_day passed, no invoice matched.

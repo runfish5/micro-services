@@ -95,18 +95,30 @@ daily quota writes no record until its rerun finishes.
 **Pseudonymized before it leaves n8n:**
 - The owner is always John Doe, `john.doe@example.com`. Names in `owner_aliases`
   (Set Run Config: a middle name, a handle) are removed. The company name becomes Doe.
-- Every other person gets a stand-in name and address from a hash of their address, so one sender
-  reads the same in every record.
-- An organisation keeps its name: a role mailbox like `no-reply`, a legal suffix, or a name that
-  appears in its domain.
-- The digits of IBANs, Swiss social-security numbers, card numbers and phone numbers become zeros.
+- Every other person the headers name (sender, recipients, copies, reply-to), and the name the
+  classifier extracted, gets a stand-in name and address from a hash of their address, so one
+  person reads the same in every record. Such a name is replaced as written, Capitalized or in
+  capitals, and in lower case only inside a handle or link, so a party called Mark Will leaves
+  "will" alone. A person named only in the body keeps their name here; step 3 of the routine
+  takes it out.
+- An organisation keeps its name: a legal form (`Limited`, `GmbH`, `PBC`…), a name that appears in
+  its domain, or a display name that, its tags like `(he/him)`, `[EXT]` or `via LinkedIn` aside,
+  holds a digit, a slash or an @. A role mailbox like `no-reply` keeps its local part.
+- A street address with its house number becomes `Musterstrasse 1`, with `0000 Musterstadt` for the
+  postcode and town right after it. A `-weg`, `-platz` or `-allee` counts only with its postcode
+  and town, so `Arbeitsweg 20` and `Parkplatz 12` stay.
+- The digits of IBANs, Swiss social-security numbers, card numbers, phone numbers and labelled
+  personal numbers (customer, contract, policy, member, insured, patient, passport) become zeros.
+  Receipt and invoice numbers, amounts and dates stay.
 
 **The routine:**
 1. A wrong decision shows up: a file in the wrong Drive folder, an invoice not filed, a ledger
    row too many.
 2. Find its message id in `classify_email`.
 3. Add one row to the private eval dataset:
-   - `query` copied from the record;
+   - `query` copied from the record, after Claude reads it for what the code cannot see (a person
+     named only in the body, a name in a signature, an address in prose) and replaces each the way
+     the code would: a stand-in name, `Musterstrasse 1`, zero digits;
    - the right answer, marked `check` until the owner confirms it;
    - where the mistake was found.
 4. If the classifier answered correctly, the mistake is code: for example, a financial email
@@ -114,6 +126,9 @@ daily quota writes no record until its rerun finishes.
    the dataset.
 5. Before a classifier prompt goes live, it replays the whole dataset through the eval harness
    (`../shared/CLAUDE.md`).
+
+The read in step 3 holds while rows come one mistake at a time. A bulk import needs a dedicated
+PII detector there instead; the owner's notes list candidates.
 
 The dataset holds personal mail even when pseudonymized: it never goes into a repo.
 

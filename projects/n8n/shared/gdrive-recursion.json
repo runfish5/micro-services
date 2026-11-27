@@ -81,17 +81,17 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "16vuiDJEZz3EOMN-8z7CF_1ENDWzjfORyykFNxqhGOWE",
+          "value": "YOUR_PATH_LOOKUP_SHEET_ID",
           "mode": "list",
           "cachedResultName": "PathToIDLookup",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16vuiDJEZz3EOMN-8z7CF_1ENDWzjfORyykFNxqhGOWE/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_PATH_LOOKUP_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": "gid=0",
           "mode": "list",
           "cachedResultName": "Sheet1",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16vuiDJEZz3EOMN-8z7CF_1ENDWzjfORyykFNxqhGOWE/edit#gid=0"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_PATH_LOOKUP_SHEET_ID/edit#gid=0"
         },
         "filtersUI": {
           "values": [
@@ -346,17 +346,17 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "16vuiDJEZz3EOMN-8z7CF_1ENDWzjfORyykFNxqhGOWE",
+          "value": "YOUR_PATH_LOOKUP_SHEET_ID",
           "mode": "list",
           "cachedResultName": "PathToIDLookup",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16vuiDJEZz3EOMN-8z7CF_1ENDWzjfORyykFNxqhGOWE/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_PATH_LOOKUP_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": "gid=0",
           "mode": "list",
           "cachedResultName": "Sheet1",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16vuiDJEZz3EOMN-8z7CF_1ENDWzjfORyykFNxqhGOWE/edit#gid=0"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_PATH_LOOKUP_SHEET_ID/edit#gid=0"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -569,7 +569,7 @@
             {
               "id": "test-root-id",
               "name": "root_folder_id",
-              "value": "1tiI-FHH-yeiWjku8jU5dClDRFERIe4gS",
+              "value": "YOUR_ROOT_FOLDER_ID",
               "type": "string"
             },
             {
@@ -806,7 +806,7 @@
     "Trigger": [
       {
         "target_path": "/Accounting/2025/11_November/Expense",
-        "root_folder_id": "1tiI-FHH-yeiWjku8jU5dClDRFERIe4gS",
+        "root_folder_id": "YOUR_ROOT_FOLDER_ID",
         "root_path": "/Accounting",
         "current_folder_id": null,
         "current_path": null

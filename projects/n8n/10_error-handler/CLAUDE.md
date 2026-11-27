@@ -105,8 +105,10 @@ names the `credential` (from the message, else the failed node).
   see it.
 - The handler itself is unbound on purpose (self-binding would loop). Its own failures are
   therefore not logged. If that matters, bind it to a second, minimal handler.
-- The auto-retry calls the failed workflow with `smart-folder2table` inputs. For any other
-  workflow that retry does nothing useful.
+- The handler retries nothing itself. A rate-limited run gets its `FailedItems` row like every
+  other failure, and the resolver retries it. smart-folder2table and any-file2json-converter do not
+  yet wait out a per-minute 429 in the flow through `shared/llm-rate-limit.json`, as smart-table-fill
+  and the organizer do.
 - The resolver (`11_8-hours-incident-resolver`) is active since 2026-11-27.
 - A sub-workflow failure its parent went past is never retried automatically, for example
   `smart-CRM-fill` calling `contact-memory-update` without waiting. It has three cases: the parent
@@ -140,7 +142,6 @@ Settings cleared on import that must be re-selected manually:
 | **Append to FailedItems** | Column to Match On | `execution_id` |
 | **Send Telegram Alert** | Chat ID | `YOUR_CHAT_ID_1` |
 | **CODE RED Alert** | Chat ID | `YOUR_CHAT_ID_1` |
-| **Send Auto-Retry Alert** | Chat ID | `YOUR_CHAT_ID_1` |
 
 ## Recurrence → the morning UPKEEP section
 
