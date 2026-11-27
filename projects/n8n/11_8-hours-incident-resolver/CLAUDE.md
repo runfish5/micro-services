@@ -57,6 +57,12 @@ values are `pending_retry` (queued), `needs_review` (a person decides), `retry_f
 attempt, counted on the original's row), `escalated` (three retries spent) and `outdated` (too old to retry: on 2026-11-27, the 234-row backlog of runs n8n had already
 pruned or that no longer need retrying).
 
+**A workflow the resolver may retry must be safe to run twice.** A retry replays the whole run,
+including every write that already went through before the failure. So each write either matches
+what is there (an upsert on a key, a label, a set) or checks first and skips what is already done:
+04's `Find Filed Copy` before its Drive upload, smart-table-fill's `writeContactData` matching the row
+by email under a lock. A write that creates something on every call duplicates it on every retry.
+
 ---
 
 ## Setup

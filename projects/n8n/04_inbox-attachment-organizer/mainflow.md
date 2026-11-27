@@ -63,7 +63,7 @@ Email → Tag 'inProgress' → Download Attachments → Text Extraction (vision 
 ```
   Flow Summary:
   When Email Received → Skip Promotions → Process Each Email (this workflow, once per email, enters at When Called for Catch-up)
-  When Called for Catch-up → Set Run Config → Add inProgress Label → Get Email With Attachments → Drop Inline Images
+  When Called for Catch-up → Set Run Config → Add inProgress Label → Get Email With Attachments → Drop Non-Attachment Parts
     ↓
   If No Attachments
     ├─ No Attachments → Clean Email Body
@@ -88,7 +88,7 @@ Email → Tag 'inProgress' → Download Attachments → Text Extraction (vision 
     ↓
   Route by Email Category (Switch with fallbackOutput: "extra")
     ├─ documents extracted (Loop Over Documents ran) → [disabled] Filter by Sender Whitelist → Join Documents[1] → If Has Attachments
-    │     ├─ Yes → Upload File to Drive → Add gdr Label → Prepare Ledger Row → Upsert Ledger Row in Sheets → Send Completion Message → Merge[2]
+    │     ├─ Yes → Find Filed Copy → (not filed: Upload File to Drive) → Merge Filed → Add gdr Label → Prepare Ledger Row → Upsert Ledger Row in Sheets → Send Completion Message → Merge[2]
     │     └─ No  → Prepare Ledger Row → Upsert Ledger Row in Sheets → Send Completion Message → Merge[2]
     ├─ actionable + requires_action → Send Category Message (Telegram) → Merge[2]
     └─ fallback → Merge[2]
@@ -126,7 +126,7 @@ START (one email): When Called for Catch-up
   ├→ Set Run Config (email_ID, owner_name, company_name, label_ID, archive_when_filed)
   ├→ Add inProgress Label (add Gmail label)
   ├→ Get Email With Attachments (get full email + download attachments)
-  ├→ Drop Inline Images (drops parts the HTML embeds: logos, signatures)
+  ├→ Drop Non-Attachment Parts (drops parts the HTML embeds, and signatures)
   └→ If No Attachments (check binary attachment count)
      │
      ├─ NO ATTACHMENTS:
@@ -161,8 +161,10 @@ START (one email): When Called for Catch-up
                     │              ├─ YES (upload + log):
                     │              │  └→ Build Folder Path
                     │              │     └→ Find or Create Drive Folder
-                    │              │        └→ Restore Attachment File
-                    │              │           └→ Upload File to Drive
+                    │              │        └→ Find Filed Copy (same name + bytes in the folder?)
+                    │              │           └→ If Already Filed
+                    │              │              ├─ YES → Merge Filed
+                    │              │              └─ NO  → Restore Attachment File → Upload File to Drive → Merge Filed
                     │              │              └→ Add gdr Label ──→ Prepare Ledger Row
                     │              │                                └→ Upsert Ledger Row in Sheets
                     │              │                                   └→ Build Report Message
@@ -222,7 +224,7 @@ Rules, constraints and the case table: `CLAUDE.md` (Ledger Grain) and `README.md
 
 | Source | Fields |
 |--------|--------|
-| **LLM** (Extract Invoice Data) | `counterparty_name`, `invoice_date`, `currency_code`, `invoice_number`, `subtotal_amount` (holds the extractor's `total_amount_due`), `tax_amount`, `discount_amount`, `due_date_or_payment_terms`, `payment_method`, `payment_reference`, `date_paid`, `purchase_order_number`, `accounting_category` |
+| **LLM** (Extract Invoice Data) | `counterparty_name`, `invoice_date`, `currency_code`, `invoice_number`, `total_amount_due`, `tax_amount`, `discount_amount`, `due_date_or_payment_terms`, `payment_method`, `payment_reference`, `date_paid`, `purchase_order_number`, `accounting_category` |
 | **Node** (Build Email Context) | `email_id`, `attachment_count` |
 
 > **Prepare Ledger Row** (Code node) flattens the LLM output + Build Email Context fields into a single flat JSON object, enabling "Upsert Ledger Row in Sheets" to use Auto-Map mode (resilient to Google Sheets re-selection in the n8n UI).

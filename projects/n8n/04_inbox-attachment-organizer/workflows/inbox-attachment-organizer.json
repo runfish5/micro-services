@@ -104,8 +104,8 @@
               "canBeUsedToMatch": true
             },
             {
-              "id": "subtotal_amount",
-              "displayName": "subtotal_amount",
+              "id": "total_amount_due",
+              "displayName": "total_amount_due",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -280,7 +280,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// GRAIN: one row per invoice, keyed by invoice_number.\n// Documents are evidence, rows are economic events. An invoice and its receipt\n// describe ONE transaction and collapse into ONE row; two orders make two rows.\n// Row count follows invoice_number -- never attachment count, never email count.\nconst docs  = $('Join Documents').all();\nconst email = $('Build Email Context').first().json;\n\n// Extractors emit several different \"I could not find one\" sentinels. All of them\n// mean \"no invoice number\", and none may be used as a grain key -- treating '-' as\n// a real key would collapse every unkeyed row in the sheet into one, because the\n// Sheets node below matches on invoice_number.\nconst SENTINEL = /^(-+|n\\/?a|unknown|none|null|nil|tbd|\\?+|x+)$/i;\nconst BLANK = (v) => v === undefined || v === null || String(v).trim() === '' ||\n                     SENTINEL.test(String(v).trim());\nconst pick  = (prev, next) => (!BLANK(prev) ? prev : (!BLANK(next) ? next : '-'));\n\n// Values we assign ourselves are namespaced so a human reading the ledger can always\n// tell them apart from something a supplier printed. '::' appears in no real invoice\n// number, so \"contains ::\" is a reliable filter for project-assigned keys.\nconst AUTOKEY_PREFIX = 'AUTOKEY::';\nconst slug = (v, fallback) => {\n  const s = String(v ?? '').trim().toUpperCase()\n    .replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');\n  return s || fallback;\n};\n\n// The Gmail message id is what makes two same-day documents from the same sender\n// distinct. Counterparty + date alone is NOT unique -- e.g. two separate Wise\n// notifications on 2026-02-18 would otherwise share a key and overwrite each other\n// under the appendOrUpdate below. Including the message id also means a re-run of\n// the SAME email reproduces the SAME key, so retries still update in place.\nlet msgId = '';\ntry { msgId = String($('Set Run Config').first().json.email_ID ?? '').trim(); } catch (e) { msgId = ''; }\n\nconst groups = new Map();\n\nfor (let idx = 0; idx < docs.length; idx++) {\n  const out = docs[idx].json.output || {};\n  const inv = out.invoice_data || {};\n  const raw = String(inv.invoice_number ?? '').trim();\n  const keyed = !BLANK(raw);\n\n  // A document with no usable invoice number still deserves a row -- it just cannot\n  // share the invoice grain. Give it a synthetic key that is unique and stable, so it\n  // collides neither with a real invoice nor with another email's unkeyed row.\n  const key = keyed\n    ? raw.toUpperCase()\n    : AUTOKEY_PREFIX + slug(inv.counterparty_name, 'NO-PARTY') +\n      '::' + slug(inv.invoice_date, 'NO-DATE') +\n      '::' + slug(msgId, 'NO-MSG');\n\n  const p = groups.get(key) || {};\n  groups.set(key, {\n    // Every source document that fed this row, for n8n's paired-item lineage.\n    // Without it, downstream nodes resolving $('...').item throw, because this node\n    // is many-to-one and n8n cannot infer which document a row came from.\n    _src: [...(p._src || []), idx],\n    accounting_category:       pick(p.accounting_category,       out.accounting_category),\n    invoice_number:            p.invoice_number || (keyed ? raw : key),\n    counterparty_name:         pick(p.counterparty_name,         inv.counterparty_name),\n    invoice_date:              pick(p.invoice_date,              inv.invoice_date),\n    subtotal_amount:           pick(p.subtotal_amount,           inv.total_amount_due),\n    currency_code:             pick(p.currency_code,             inv.currency_code),\n    tax_amount:                pick(p.tax_amount,                inv.tax_amount),\n    discount_amount:           pick(p.discount_amount,           inv.discount_amount),\n    purchase_order_number:     pick(p.purchase_order_number,     inv.purchase_order_number),\n    due_date_or_payment_terms: pick(p.due_date_or_payment_terms, inv.due_date_or_payment_terms),\n    // Settlement fields normally arrive on the receipt, not the invoice.\n    payment_method:            pick(p.payment_method,            inv.payment_method),\n    payment_reference:         pick(p.payment_reference,         inv.payment_reference),\n    date_paid:                 pick(p.date_paid,                 inv.date_paid),\n  });\n}\n\nif (groups.size === 0) {\n  throw new Error(\n    'Prepare Ledger Row: Extract Invoice Data returned no documents, so there is ' +\n    'nothing to write at the invoice grain. Check the extractor output.'\n  );\n}\n\nconst attachmentCount = String(email.attachement_names?.length ?? 0);\n\nreturn [...groups.values()].map(({ _src, ...row }) => ({\n  json: {\n    ...row,\n    attachment_count: attachmentCount,\n    email_id: email.contact_email,\n  },\n  pairedItem: _src.map((i) => ({ item: i })),\n}));\n"
+        "jsCode": "// GRAIN: one row per invoice, keyed by invoice_number.\n// Documents are evidence, rows are economic events. An invoice and its receipt\n// describe ONE transaction and collapse into ONE row; two orders make two rows.\n// Row count follows invoice_number -- never attachment count, never email count.\nconst docs  = $('Join Documents').all();\nconst email = $('Build Email Context').first().json;\n\n// Extractors emit several different \"I could not find one\" sentinels. All of them\n// mean \"no invoice number\", and none may be used as a grain key -- treating '-' as\n// a real key would collapse every unkeyed row in the sheet into one, because the\n// Sheets node below matches on invoice_number.\nconst SENTINEL = /^(-+|n\\/?a|unknown|none|null|nil|tbd|\\?+|x+)$/i;\nconst BLANK = (v) => v === undefined || v === null || String(v).trim() === '' ||\n                     SENTINEL.test(String(v).trim());\nconst pick  = (prev, next) => (!BLANK(prev) ? prev : (!BLANK(next) ? next : '-'));\n\n// Values we assign ourselves are namespaced so a human reading the ledger can always\n// tell them apart from something a supplier printed. '::' appears in no real invoice\n// number, so \"contains ::\" is a reliable filter for project-assigned keys.\nconst AUTOKEY_PREFIX = 'AUTOKEY::';\nconst slug = (v, fallback) => {\n  const s = String(v ?? '').trim().toUpperCase()\n    .replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');\n  return s || fallback;\n};\n\n// The Gmail message id is what makes two same-day documents from the same sender\n// distinct. Counterparty + date alone is NOT unique -- e.g. two separate Wise\n// notifications on 2026-02-18 would otherwise share a key and overwrite each other\n// under the appendOrUpdate below. Including the message id also means a re-run of\n// the SAME email reproduces the SAME key, so retries still update in place.\nlet msgId = '';\ntry { msgId = String($('Set Run Config').first().json.email_ID ?? '').trim(); } catch (e) { msgId = ''; }\n\nconst groups = new Map();\n\nfor (let idx = 0; idx < docs.length; idx++) {\n  const out = docs[idx].json.output || {};\n  const inv = out.invoice_data || {};\n  const raw = String(inv.invoice_number ?? '').trim();\n  const keyed = !BLANK(raw);\n\n  // A document with no usable invoice number still deserves a row -- it just cannot\n  // share the invoice grain. Give it a synthetic key that is unique and stable, so it\n  // collides neither with a real invoice nor with another email's unkeyed row.\n  const key = keyed\n    ? raw.toUpperCase()\n    : AUTOKEY_PREFIX + slug(inv.counterparty_name, 'NO-PARTY') +\n      '::' + slug(inv.invoice_date, 'NO-DATE') +\n      '::' + slug(msgId, 'NO-MSG');\n\n  const p = groups.get(key) || {};\n  groups.set(key, {\n    // Every source document that fed this row, for n8n's paired-item lineage.\n    // Without it, downstream nodes resolving $('...').item throw, because this node\n    // is many-to-one and n8n cannot infer which document a row came from.\n    _src: [...(p._src || []), idx],\n    accounting_category:       pick(p.accounting_category,       out.accounting_category),\n    invoice_number:            p.invoice_number || (keyed ? raw : key),\n    counterparty_name:         pick(p.counterparty_name,         inv.counterparty_name),\n    invoice_date:              pick(p.invoice_date,              inv.invoice_date),\n    total_amount_due:          pick(p.total_amount_due,          inv.total_amount_due),\n    currency_code:             pick(p.currency_code,             inv.currency_code),\n    tax_amount:                pick(p.tax_amount,                inv.tax_amount),\n    discount_amount:           pick(p.discount_amount,           inv.discount_amount),\n    purchase_order_number:     pick(p.purchase_order_number,     inv.purchase_order_number),\n    due_date_or_payment_terms: pick(p.due_date_or_payment_terms, inv.due_date_or_payment_terms),\n    // Settlement fields normally arrive on the receipt, not the invoice.\n    payment_method:            pick(p.payment_method,            inv.payment_method),\n    payment_reference:         pick(p.payment_reference,         inv.payment_reference),\n    date_paid:                 pick(p.date_paid,                 inv.date_paid),\n  });\n}\n\nif (groups.size === 0) {\n  throw new Error(\n    'Prepare Ledger Row: Extract Invoice Data returned no documents, so there is ' +\n    'nothing to write at the invoice grain. Check the extractor output.'\n  );\n}\n\nconst attachmentCount = String(email.attachement_names?.length ?? 0);\n\nreturn [...groups.values()].map(({ _src, ...row }) => ({\n  json: {\n    ...row,\n    attachment_count: attachmentCount,\n    email_id: email.contact_email,\n  },\n  pairedItem: _src.map((i) => ({ item: i })),\n}));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -667,7 +667,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cleanedData = $('Build Email Context').item.json.cleaned_email?.data?.[0] || {};\nconst bodyCore = $('Classify Email').item.json.output?.body_core || '';\nconst gmailBinary = $('Drop Inline Images').first().binary || {};\nconst attachmentNames = Object.keys(gmailBinary);\n\n// Early return if no attachments - still include email context for LLM\nif (attachmentNames.length === 0) {\n  return [{\n    json: {\n      body_core: bodyCore,\n      attachmentTextForLLM: 'No attachments found',\n      attachmentName: '',\n      subject: cleanedData.subject,\n      from: cleanedData.from,\n      date: cleanedData.date\n    }\n  }];\n}\n\nconst results = [];\nfor (let i = 0; i < attachmentNames.length; i++) {\n  const binaryKey = attachmentNames[i];\n\n  results.push({\n    json: {\n      body_core: bodyCore,\n      attachmentTextForLLM: cleanedData.attachment_texts_map?.[binaryKey] || '',\n      attachmentName: binaryKey,\n      subject: cleanedData.subject,\n      from: cleanedData.from,\n      date: cleanedData.date\n    },\n    binary: { file1: gmailBinary[binaryKey] }\n  });\n}\n\nreturn results.length > 0 ? results : [{ json: { message: 'No relevant attachments' } }];"
+        "jsCode": "const cleanedData = $('Build Email Context').item.json.cleaned_email?.data?.[0] || {};\nconst bodyCore = $('Classify Email').item.json.output?.body_core || '';\nconst gmailBinary = $('Drop Non-Attachment Parts').first().binary || {};\nconst attachmentNames = Object.keys(gmailBinary);\n\n// Early return if no attachments - still include email context for LLM\nif (attachmentNames.length === 0) {\n  return [{\n    json: {\n      body_core: bodyCore,\n      attachmentTextForLLM: 'No attachments found',\n      attachmentName: '',\n      subject: cleanedData.subject,\n      from: cleanedData.from,\n      date: cleanedData.date\n    }\n  }];\n}\n\nconst results = [];\nfor (let i = 0; i < attachmentNames.length; i++) {\n  const binaryKey = attachmentNames[i];\n\n  results.push({\n    json: {\n      body_core: bodyCore,\n      attachmentTextForLLM: cleanedData.attachment_texts_map?.[binaryKey] || '',\n      attachmentName: binaryKey,\n      subject: cleanedData.subject,\n      from: cleanedData.from,\n      date: cleanedData.date\n    },\n    binary: { file1: gmailBinary[binaryKey] }\n  });\n}\n\nreturn results.length > 0 ? results : [{ json: { message: 'No relevant attachments' } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -691,7 +691,7 @@
             {
               "id": "e885d0fb-fab0-4703-985a-44236baddfa1",
               "name": "attachement_names",
-              "value": "={{ $('Drop Inline Images').first().binary ? Object.keys($('Drop Inline Images').first().binary) : [] }}",
+              "value": "={{ $('Drop Non-Attachment Parts').first().binary ? Object.keys($('Drop Non-Attachment Parts').first().binary) : [] }}",
               "type": "array"
             },
             {
@@ -1060,7 +1060,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Clean Email Body - Smart dual-extraction for n8n Code node\n// Handles both Google One (text=footer only) and Digitec (text=HTML) cases\n// Copy this code into the \"Clean Email Body\" Code node in inbox-attachment-organizer workflow\n\nconst items = $input.all();\nconst gmail = $('Get Email With Attachments').first().json;\n\n// Helper: strip HTML tags and decode entities\nfunction stripHtml(str) {\n  return str\n    .replace(/<script[^>]*>[\\s\\S]*?<\\/script>/gi, '')\n    .replace(/<style[^>]*>[\\s\\S]*?<\\/style>/gi, '')\n    .replace(/<!--[\\s\\S]*?-->/gi, '')\n    .replace(/<\\/(p|div|tr|li|h[1-6])>/gi, '\\n')\n    .replace(/<br\\s*\\/?>/gi, '\\n')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/gi, ' ')\n    .replace(/&amp;/gi, '&')\n    .replace(/&lt;/gi, '<')\n    .replace(/&gt;/gi, '>')\n    .replace(/&quot;/gi, '\"')\n    .replace(/&#39;/gi, \"'\")\n    .replace(/&#\\d+;/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n// Helper: detect if string contains HTML tags\nfunction containsHtml(str) {\n  return /<(table|tr|td|div|span|p|a|br|img|style|script)\\b/i.test(str);\n}\n\n// Helper: normalize for comparison\nfunction normalize(str) {\n  return str.toLowerCase().replace(/\\s+/g, ' ').trim();\n}\n\n// 1. Extract and clean from both sources\nconst rawText = gmail.text || '';\nconst rawHtml = gmail.html || '';\n\n// Clean text - strip HTML if it contains HTML tags (Digitec case)\nconst textContent = containsHtml(rawText) ? stripHtml(rawText) : rawText.trim();\n// Clean HTML\nconst htmlContent = rawHtml ? stripHtml(rawHtml) : '';\n\n// 2. Determine what to use (smart dual-extraction)\nlet rawEmailText;\n\nif (!textContent && !htmlContent) {\n  rawEmailText = '';\n} else if (!htmlContent) {\n  rawEmailText = textContent;\n} else if (!textContent) {\n  rawEmailText = htmlContent;\n} else {\n  const normalizedText = normalize(textContent);\n  const normalizedHtml = normalize(htmlContent);\n\n  // Helper: check if content A is contained in content B using fuzzy word matching\n  function isContentSubset(contentA, contentB) {\n    const normalizedA = normalize(contentA);\n    const normalizedB = normalize(contentB);\n\n    // First try exact substring\n    if (normalizedB.includes(normalizedA)) return true;\n\n    // Fuzzy: check if 80%+ of A's significant words appear in B\n    const wordsA = normalizedA.split(' ').filter(w => w.length > 4);\n    if (wordsA.length === 0) return true; // No significant words = consider subset\n    const matchingWords = wordsA.filter(w => normalizedB.includes(w));\n    return matchingWords.length >= wordsA.length * 0.8;\n  }\n\n  // Case 1: HTML is subset of text - text has additional content (reply case)\n  if (isContentSubset(htmlContent, textContent)) {\n    rawEmailText = textContent;\n  }\n  // Case 2: Text is subset of HTML - text is redundant (Google One case)\n  else if (isContentSubset(textContent, htmlContent)) {\n    rawEmailText = htmlContent;\n  }\n  // Case 3: Neither is subset - check for unique text content\n  else {\n    // Split into chunks and find truly unique content in text\n    const textChunks = textContent\n      .split(/[.!?\\n]+/)\n      .map(s => s.trim())\n      .filter(s => s.length > 30);\n\n    const uniqueChunks = textChunks.filter(chunk => {\n      const words = normalize(chunk).split(' ').filter(w => w.length > 4);\n      if (words.length === 0) return false;\n      const matchingWords = words.filter(w => normalizedHtml.includes(w));\n      // Chunk is unique if less than 50% of its words are in HTML\n      return matchingWords.length < words.length * 0.5;\n    });\n\n    if (uniqueChunks.length >= 2) {\n      // Text has significant unique content - merge with HTML first, text after\n      rawEmailText = htmlContent + '\\n\\n---\\n\\n' + uniqueChunks.join(' ');\n    } else {\n      // Mostly overlap - use the longer one\n      rawEmailText = htmlContent.length > textContent.length ? htmlContent : textContent;\n    }\n  }\n}\n\n// 3. Sanitize the extracted text\nlet body_sanitized = '';\nif (rawEmailText.trim()) {\n  body_sanitized = rawEmailText\n    .normalize('NFD')\n    .replace(/[\\x00-\\x1F\\x7F-\\x9F]/g, ' ')\n    .replace(/[\\u200B-\\u200F\\u2028-\\u202F\\u205F-\\u206F\\uFEFF\\u034F\\u00AD]/g, '')\n    .replace(/[\\u00A0\\u1680\\u2000-\\u200A\\u3000]/g, ' ')\n    .replace(/https?:\\/\\/[^\\s]*\\.(jpg|jpeg|png|gif|svg|webp)[^\\s]*/gi, '')\n    .replace(/https?:\\/\\/[^\\s]+/gi, '[link]')\n    .replace(/\\s+([.,;!?])/g, '$1')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n// The classifier is the only reader of body_sanitized, and a free-tier request above 8,000 tokens\n// is refused as too large: a long newsletter failed every time. The head of an email classifies it.\nconst BODY_CHAR_LIMIT = 12000;\nif (body_sanitized.length > BODY_CHAR_LIMIT) body_sanitized = body_sanitized.slice(0, BODY_CHAR_LIMIT) + ' [truncated]';\n\n// 4. Build attachment texts MAP\nconst attachment_texts_map = {};\nconst gmailBinaryKeys = Object.keys($('Drop Inline Images').first().binary || {});\nconst hasAttachments = gmailBinaryKeys.length > 0;\n\nfor (let i = 0; i < items.length; i++) {\n  const $json = items[i].json;\n  const text = $json.data?.text || $json.textForLLM || $json.text || '';\n  const key = gmailBinaryKeys[i] || `attachment_${i}`;\n  if (text.trim()) {\n    attachment_texts_map[key] = text.trim();\n  }\n}\n\n// 5. Compute direction-based fields\nconst isOutbound = gmail.labelIds.includes('SENT');\n// A Bcc'd or undisclosed-recipients email has no To header: that address is unknown, not an error.\nconst from = gmail.from?.value?.[0] || {};\nconst to = gmail.to?.value?.[0] || {};\n\n// 6. Return ONE item\nreturn [{\n  json: {\n    data: [{\n      body_sanitized,\n      attachment_texts_map,\n      attachmentNames: gmailBinaryKeys,\n      hasAttachments,\n      subject: gmail.subject || 'No subject',\n      from: gmail.from || 'Unknown',\n      date: gmail.date || new Date().toISOString()\n    }],\n    direction: isOutbound ? 'outbound' : 'inbound',\n    owner_email: (isOutbound ? from.address : to.address) || '',\n    contact_email: (isOutbound ? to.address : from.address) || '',\n    contact_name: isOutbound ? (to.name || '') : (from.name || '')\n  },\n  pairedItem: { item: 0 }\n}];\n"
+        "jsCode": "// Clean Email Body - Smart dual-extraction for n8n Code node\n// Handles both Google One (text=footer only) and Digitec (text=HTML) cases\n// Copy this code into the \"Clean Email Body\" Code node in inbox-attachment-organizer workflow\n\nconst items = $input.all();\nconst gmail = $('Get Email With Attachments').first().json;\n\n// Helper: strip HTML tags and decode entities\nfunction stripHtml(str) {\n  return str\n    .replace(/<script[^>]*>[\\s\\S]*?<\\/script>/gi, '')\n    .replace(/<style[^>]*>[\\s\\S]*?<\\/style>/gi, '')\n    .replace(/<!--[\\s\\S]*?-->/gi, '')\n    .replace(/<\\/(p|div|tr|li|h[1-6])>/gi, '\\n')\n    .replace(/<br\\s*\\/?>/gi, '\\n')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/gi, ' ')\n    .replace(/&amp;/gi, '&')\n    .replace(/&lt;/gi, '<')\n    .replace(/&gt;/gi, '>')\n    .replace(/&quot;/gi, '\"')\n    .replace(/&#39;/gi, \"'\")\n    .replace(/&#\\d+;/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n// Helper: detect if string contains HTML tags\nfunction containsHtml(str) {\n  return /<(table|tr|td|div|span|p|a|br|img|style|script)\\b/i.test(str);\n}\n\n// Helper: normalize for comparison\nfunction normalize(str) {\n  return str.toLowerCase().replace(/\\s+/g, ' ').trim();\n}\n\n// 1. Extract and clean from both sources\nconst rawText = gmail.text || '';\nconst rawHtml = gmail.html || '';\n\n// Clean text - strip HTML if it contains HTML tags (Digitec case)\nconst textContent = containsHtml(rawText) ? stripHtml(rawText) : rawText.trim();\n// Clean HTML\nconst htmlContent = rawHtml ? stripHtml(rawHtml) : '';\n\n// 2. Determine what to use (smart dual-extraction)\nlet rawEmailText;\n\nif (!textContent && !htmlContent) {\n  rawEmailText = '';\n} else if (!htmlContent) {\n  rawEmailText = textContent;\n} else if (!textContent) {\n  rawEmailText = htmlContent;\n} else {\n  const normalizedText = normalize(textContent);\n  const normalizedHtml = normalize(htmlContent);\n\n  // Helper: check if content A is contained in content B using fuzzy word matching\n  function isContentSubset(contentA, contentB) {\n    const normalizedA = normalize(contentA);\n    const normalizedB = normalize(contentB);\n\n    // First try exact substring\n    if (normalizedB.includes(normalizedA)) return true;\n\n    // Fuzzy: check if 80%+ of A's significant words appear in B\n    const wordsA = normalizedA.split(' ').filter(w => w.length > 4);\n    if (wordsA.length === 0) return true; // No significant words = consider subset\n    const matchingWords = wordsA.filter(w => normalizedB.includes(w));\n    return matchingWords.length >= wordsA.length * 0.8;\n  }\n\n  // Case 1: HTML is subset of text - text has additional content (reply case)\n  if (isContentSubset(htmlContent, textContent)) {\n    rawEmailText = textContent;\n  }\n  // Case 2: Text is subset of HTML - text is redundant (Google One case)\n  else if (isContentSubset(textContent, htmlContent)) {\n    rawEmailText = htmlContent;\n  }\n  // Case 3: Neither is subset - check for unique text content\n  else {\n    // Split into chunks and find truly unique content in text\n    const textChunks = textContent\n      .split(/[.!?\\n]+/)\n      .map(s => s.trim())\n      .filter(s => s.length > 30);\n\n    const uniqueChunks = textChunks.filter(chunk => {\n      const words = normalize(chunk).split(' ').filter(w => w.length > 4);\n      if (words.length === 0) return false;\n      const matchingWords = words.filter(w => normalizedHtml.includes(w));\n      // Chunk is unique if less than 50% of its words are in HTML\n      return matchingWords.length < words.length * 0.5;\n    });\n\n    if (uniqueChunks.length >= 2) {\n      // Text has significant unique content - merge with HTML first, text after\n      rawEmailText = htmlContent + '\\n\\n---\\n\\n' + uniqueChunks.join(' ');\n    } else {\n      // Mostly overlap - use the longer one\n      rawEmailText = htmlContent.length > textContent.length ? htmlContent : textContent;\n    }\n  }\n}\n\n// 3. Sanitize the extracted text\nlet body_sanitized = '';\nif (rawEmailText.trim()) {\n  body_sanitized = rawEmailText\n    .normalize('NFD')\n    .replace(/[\\x00-\\x1F\\x7F-\\x9F]/g, ' ')\n    .replace(/[\\u200B-\\u200F\\u2028-\\u202F\\u205F-\\u206F\\uFEFF\\u034F\\u00AD]/g, '')\n    .replace(/[\\u00A0\\u1680\\u2000-\\u200A\\u3000]/g, ' ')\n    .replace(/https?:\\/\\/[^\\s]*\\.(jpg|jpeg|png|gif|svg|webp)[^\\s]*/gi, '')\n    .replace(/https?:\\/\\/[^\\s]+/gi, '[link]')\n    .replace(/\\s+([.,;!?])/g, '$1')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n// The classifier is the only reader of body_sanitized, and a free-tier request above 8,000 tokens\n// is refused as too large: a long newsletter failed every time. The head of an email classifies it.\nconst BODY_CHAR_LIMIT = 12000;\nif (body_sanitized.length > BODY_CHAR_LIMIT) body_sanitized = body_sanitized.slice(0, BODY_CHAR_LIMIT) + ' [truncated]';\n\n// 4. Build attachment texts MAP\nconst attachment_texts_map = {};\nconst gmailBinaryKeys = Object.keys($('Drop Non-Attachment Parts').first().binary || {});\nconst hasAttachments = gmailBinaryKeys.length > 0;\n\nfor (let i = 0; i < items.length; i++) {\n  const $json = items[i].json;\n  const text = $json.data?.text || $json.textForLLM || $json.text || '';\n  const key = gmailBinaryKeys[i] || `attachment_${i}`;\n  if (text.trim()) {\n    attachment_texts_map[key] = text.trim();\n  }\n}\n\n// 5. Compute direction-based fields\nconst isOutbound = gmail.labelIds.includes('SENT');\n// A Bcc'd or undisclosed-recipients email has no To header: that address is unknown, not an error.\nconst from = gmail.from?.value?.[0] || {};\nconst to = gmail.to?.value?.[0] || {};\n\n// 6. Return ONE item\nreturn [{\n  json: {\n    data: [{\n      body_sanitized,\n      attachment_texts_map,\n      attachmentNames: gmailBinaryKeys,\n      hasAttachments,\n      subject: gmail.subject || 'No subject',\n      from: gmail.from || 'Unknown',\n      date: gmail.date || new Date().toISOString()\n    }],\n    direction: isOutbound ? 'outbound' : 'inbound',\n    owner_email: (isOutbound ? from.address : to.address) || '',\n    contact_email: (isOutbound ? to.address : from.address) || '',\n    contact_name: isOutbound ? (to.name || '') : (from.name || '')\n  },\n  pairedItem: { item: 0 }\n}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1115,6 +1115,91 @@
           "name": "Google Drive OAuth 260203"
         }
       }
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ \"'\" + $json.folder_id + \"' in parents and name = '\" + ($('Prepare Attachments').item.binary.file1.fileName || '').split(String.fromCharCode(92)).join(String.fromCharCode(92, 92)).split(\"'\").join(String.fromCharCode(92, 39)) + \"' and trashed = false\" }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,size)"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3264,
+        704
+      ],
+      "id": "b7e1c2d3-5f60-4a71-9b82-c3d4e5f60718",
+      "name": "Find Filed Copy",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "A re-run (the resolver, the catch-up, a manual run) files the same email again. Same folder, same name and same bytes means it is already filed, and the upload is skipped.",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "CREDENTIAL_ID_GOOGLE_DRIVE",
+          "name": "Google Drive OAuth 260203"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c8f2d3e4-6a71-4b82-8c93-d4e5f6071829",
+              "leftValue": "={{ ($json.files || []).some(f => Number(f.size) === Number($('Prepare Attachments').item.binary.file1.bytes)) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3440,
+        704
+      ],
+      "id": "d9a3e4f5-7b82-4c93-9da4-e5f60718293a",
+      "name": "If Already Filed"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        3744,
+        704
+      ],
+      "id": "eab4f506-8c93-4da4-aeb5-f60718293a4b",
+      "name": "Merge Filed",
+      "notes": "Rejoins reused and uploaded attachments, so everything after runs once per email."
     },
     {
       "parameters": {
@@ -1217,7 +1302,7 @@
           "conditions": [
             {
               "id": "1d5d56dd-157e-48ea-9e70-eba290d4f997",
-              "leftValue": "={{Object.keys($('Drop Inline Images').item.binary || {}).length}}",
+              "leftValue": "={{Object.keys($('Drop Non-Attachment Parts').item.binary || {}).length}}",
               "rightValue": 0,
               "operator": {
                 "type": "number",
@@ -1557,7 +1642,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// A MIME image is not an attachment. Mail clients send logos and signature images as parts the\n// HTML shows inline (cid:), and the mail parser embeds each of them into the HTML as a data: URI.\n// A part whose bytes the HTML embeds is layout: it is dropped here, so it never reaches the vision\n// model, the extractor or Drive. Every other part stays an attachment.\nconst items = $input.all();\nconst out = [];\nfor (let i = 0; i < items.length; i++) {\n  const { json, binary = {} } = items[i];\n  const html = typeof json.html === 'string' ? json.html : '';\n  const kept = {};\n  let n = 0;\n  for (const [key, file] of Object.entries(binary)) {\n    const b64 = html.includes('data:') ? (await this.helpers.getBinaryDataBuffer(i, key)).toString('base64') : '';\n    // Renumbered: attachment_0 is the first real attachment, as the nodes after this one assume.\n    if (!(b64 && html.includes(b64))) kept[key.replace(/\\d+$/, String(n++))] = file;\n  }\n  out.push({ json, ...(Object.keys(kept).length ? { binary: kept } : {}), pairedItem: { item: i } });\n}\nreturn out;"
+        "jsCode": "// A MIME image is not an attachment. Mail clients send logos and signature images as parts the\n// HTML shows inline (cid:), and the mail parser embeds each of them into the HTML as a data: URI.\n// A part whose bytes the HTML embeds is layout: it is dropped here, so it never reaches the vision\n// model, the extractor or Drive. A signature (S/MIME, PGP) signs the message, is no document, and is\n// dropped too. Every other part stays an attachment.\nconst SIGNATURE = new Set(['application/pkcs7-signature', 'application/x-pkcs7-signature', 'application/pgp-signature']);\nconst items = $input.all();\nconst out = [];\nfor (let i = 0; i < items.length; i++) {\n  const { json, binary = {} } = items[i];\n  const html = typeof json.html === 'string' ? json.html : '';\n  const kept = {};\n  let n = 0;\n  for (const [key, file] of Object.entries(binary)) {\n    if (SIGNATURE.has(String(file.mimeType || '').split(';')[0].trim().toLowerCase())) continue;\n    const b64 =html.includes('data:') ? (await this.helpers.getBinaryDataBuffer(i, key)).toString('base64') : '';\n    // Renumbered: attachment_0 is the first real attachment, as the nodes after this one assume.\n    if (!(b64 && html.includes(b64))) kept[key.replace(/\\d+$/, String(n++))] = file;\n  }\n  out.push({ json, ...(Object.keys(kept).length ? { binary: kept } : {}), pairedItem: { item: i } });\n}\nreturn out;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1566,7 +1651,7 @@
         256
       ],
       "id": "697e2e00-e789-416c-933c-c9d2b6fba1d9",
-      "name": "Drop Inline Images"
+      "name": "Drop Non-Attachment Parts"
     },
     {
       "parameters": {
@@ -2395,7 +2480,47 @@
       "main": [
         [
           {
+            "node": "Find Filed Copy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Filed Copy": {
+      "main": [
+        [
+          {
+            "node": "If Already Filed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Already Filed": {
+      "main": [
+        [
+          {
+            "node": "Merge Filed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Restore Attachment File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Filed": {
+      "main": [
+        [
+          {
+            "node": "Add gdr Label",
             "type": "main",
             "index": 0
           }
@@ -2582,9 +2707,9 @@
       "main": [
         [
           {
-            "node": "Add gdr Label",
+            "node": "Merge Filed",
             "type": "main",
-            "index": 0
+            "index": 1
           }
         ]
       ]
@@ -2727,7 +2852,7 @@
       "main": [
         [
           {
-            "node": "Drop Inline Images",
+            "node": "Drop Non-Attachment Parts",
             "type": "main",
             "index": 0
           }
@@ -2745,7 +2870,7 @@
         ]
       ]
     },
-    "Drop Inline Images": {
+    "Drop Non-Attachment Parts": {
       "main": [
         [
           {

@@ -53,7 +53,7 @@ The organizer uses three Gmail labels:
 Create a Google Sheet named **Billing_Ledger** in your Drive accounting folder (for example `/Accounting`). Copy the line below into cell A1; the tabs spread it over 16 columns:
 
 ```
-accounting_category	invoice_status	invoice_number	attachment_count	email_id	counterparty_name	invoice_date	subtotal_amount	currency_code	payment_method	due_date_or_payment_terms	payment_reference	date_paid	tax_amount	discount_amount	purchase_order_number
+accounting_category	invoice_status	invoice_number	attachment_count	email_id	counterparty_name	invoice_date	total_amount_due	currency_code	payment_method	due_date_or_payment_terms	payment_reference	date_paid	tax_amount	discount_amount	purchase_order_number
 ```
 
 Then select this sheet in the node **Upsert Ledger Row in Sheets**.
@@ -67,7 +67,7 @@ Then select this sheet in the node **Upsert Ledger Row in Sheets**.
 | `email_id` | workflow | Email address of the other party |
 | `counterparty_name` | LLM | The other party: supplier (Expense) or customer (Revenue) |
 | `invoice_date` | LLM | Document date (YYYY-MM-DD) |
-| `subtotal_amount` | LLM | Total amount due |
+| `total_amount_due` | LLM | Total amount due, tax included |
 | `currency_code` | LLM | CHF, EUR, USD, ... |
 | `payment_method` | LLM | TWINT, bank transfer, credit card, ... |
 | `due_date_or_payment_terms` | LLM | Payment deadline or terms ("net 30", "upon receipt") |

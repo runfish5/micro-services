@@ -42,7 +42,7 @@ Uses `Billing_Ledger` Google Sheet (same as Telegram Invoice OCR workflow).
 **Required columns:**
 - `counterparty_name` - Vendor name
 - `invoice_date` - Date for filtering/grouping
-- `subtotal_amount` - Amount (parsed as float)
+- `total_amount_due` - Amount, tax included (parsed as float)
 - `currency_code` - CHF/EUR/USD, defaults to EUR
 
 

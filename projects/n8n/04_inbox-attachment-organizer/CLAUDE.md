@@ -60,9 +60,10 @@ Rules for `Prepare Ledger Row`, and for any many-to-one Code node:
   Not covered: the fill's rare `Generate Schema with LLM`.
 - A free tier with 200,000 tokens per day covers about 40 emails per day. A backlog needs a paid
   tier: about 20 s per email, no pause needed.
-- **A MIME image is not an attachment.** `Drop Inline Images` drops every part whose bytes the HTML
-  embeds (the mail parser turns each `cid:` part into a `data:` URI), so logos and signatures never
-  reach the vision LLM, the extractor or Drive. The rest are renumbered from `attachment_0`.
+- **Not every MIME part is an attachment.** `Drop Non-Attachment Parts` drops every part whose bytes
+  the HTML embeds (the mail parser turns each `cid:` part into a `data:` URI), and every S/MIME or PGP
+  signature, so logos and `smime.p7s` never reach the vision LLM, the extractor or Drive. The rest
+  are renumbered from `attachment_0`.
 - The vision LLM free tier allows 5 requests per minute and 20 per day. The converter sends one
   image at a time, 13 s apart **across all runs**: the next free slot is one row in the data table
   `vision_pacing`, taken by compare-and-swap, so overlapping organizer runs (a poll during a
@@ -156,8 +157,11 @@ the schema, a parse failure says the output does not fit the format.
 **Financial emails without attachments** skip the Drive upload but are still written to the ledger
 and reported.
 
-**The catch-up search excludes `label:gdr`** because `Upload File to Drive` is a plain upload: a
-second run would store the file twice. It excludes `category:promotions` because the called path
+**A re-run reuses the filed copy.** `Find Filed Copy` looks in the target folder for a file of the
+same name and bytes; only when none is there does `Upload File to Drive` run, and `Merge Filed`
+rejoins both paths. A re-run that extracts another date targets another folder and files again.
+
+**The catch-up search excludes `label:gdr`**, so a filed email costs no second classification. It excludes `category:promotions` because the called path
 enters at `Set Run Config` and skips `Skip Promotions`. Keep the processor rule-free: no whitelist,
 no labels.
 
