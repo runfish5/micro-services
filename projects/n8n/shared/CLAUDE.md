@@ -20,8 +20,8 @@ keeps production node names):
 - `eval-harness - Extract Data from String (CRM fill)`, id `6idnhmnjIEXLgqGD`, webhook `eval-harness-extract`.
   The prompt slot is the instruction; the schema arrives in `params.output_schema`.
 
-- **Contract (fixed; the connector ships against it).** `POST /webhook/<path>`, header `X-Eval-Secret`
-  (credential `Eval harness shared secret`), body `{case_id, input, expected, prompt, params}` →
+- **Contract (fixed; the connector ships against it).** `POST /webhook/<path>`, header `X-Webhook-Secret`
+  (credential `App webhook secret`, the one every webhook the app calls checks), body `{case_id, input, expected, prompt, params}` →
   `{case_id, answer, raw}`. Evaluations door: sheet `id, query, ground_truth`, optional `prompt`, `schema`.
 - **Head.** `Parse Eval Input` (Set in raw JSON mode, so `input` keeps its type) gives both doors one case:
   `case_id`, `input` (text, or an object when it is JSON object text), `prompt` (`""` = production),
@@ -173,7 +173,7 @@ afterwards (`status`, `groups`, `notes`). Do not collapse those.
 ### Flow A — fresh signup (two trigger doors → one pipeline)
 
 ```
-Signup Webhook (POST /webhook/signup-intake)     Hosted Signup Form (n8n-hosted page)
+Signup Webhook (POST, header auth)               Hosted Signup Form (n8n-hosted page)
         │  → Respond OK ({ok:true}, async)               │
         ▼                                                 ▼
    Shape Web Signup                                  Shape Form Signup
@@ -195,6 +195,8 @@ Signup Webhook (POST /webhook/signup-intake)     Hosted Signup Form (n8n-hosted 
   `/api/waitlist`, which POSTed `{ email, name, use_case, signup_source }` and set its own `source`.
   That route now sits in that repo's `internal/parked-waitlist/`, so **no site posts here today** —
   the PromptPotter app does, with an extra `account_count` (see below).
+  It admits only a sender holding `X-Webhook-Secret` (credential `App webhook secret`, the app's
+  `N8N_WEBHOOK_SECRET`): the path is in config files, so it is no secret.
   `responseMode: responseNode` → `Respond OK` returns `{ok:true}` immediately, then the rest runs async.
 - **Door 2 — Hosted Signup Form**: a `formTrigger`-hosted public page (no website needed). Form field
   labels (`Email`, `Name`, `Use case`) **must** match the keys read in `Shape Form Signup`.
@@ -271,6 +273,8 @@ copy/layout/images, edit the website lib + `public/email/` — never this repo.
 - **Google Sheets OAuth** → `CRM Lookup`, `Add Contact to CRM` (the Entries doc). The signup row
   goes through the records store (`Keep Signup`).
 - **Telegram Bot** → `Send Signup Alert`. Set `YOUR_CHAT_ID` on it.
+- **App webhook secret** (Header Auth, name `X-Webhook-Secret`) → `Signup Webhook`: the one
+  credential every webhook the app calls checks (the eval harness and Account Trail too).
 - **Gmail OAuth** → `Send Confirmation Email`.
 - After activating, copy the Webhook **Production URL** into the sender's own config, and grab the
   **Form Trigger** URL to share/bookmark. The variable this used to name, `N8N_WAITLIST_WEBHOOK_URL`,

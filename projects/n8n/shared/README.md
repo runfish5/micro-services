@@ -77,5 +77,6 @@ and bot credential already bound (and the live webhook path) — import that one
 skip the re-typing; bind the Google Sheets credential once after import.
 
 **Sender:** the PromptPotter app, on the first `/auth/me` of a new account
-(`N8N_SIGNUP_WEBHOOK_URL`). The old sender, `promptpotter-web` `/api/waitlist`,
+(`N8N_SIGNUP_WEBHOOK_URL`), with its `N8N_WEBHOOK_SECRET` in the `X-Webhook-Secret` header: the
+webhook admits nobody else. The old sender, `promptpotter-web` `/api/waitlist`,
 now sits in that repo's `internal/parked-waitlist/`.

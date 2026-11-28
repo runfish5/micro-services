@@ -51,9 +51,9 @@ Canonical registry of infrastructure assets and workflows. Update when adding ne
 | `Nb5JB60HDNoTzLIi` | ZZ_db-guard-test [sandbox] | `14_db-janitor/workflows/db-guard-sandbox-writer.json` (drill target; unpublished except during a drill) |
 | `49JyBpZtRzBZyMmW` | commitments | `16_commitments-ledger/workflows/commitments.json` (one workflow: generate 06:30 + digest + tap) |
 | `ykuOczmIegskR6jb` | Site Forms | `17_site-forms/workflows/site-forms.n8n.json` (`.local` variant alongside): **active**; webhook path `reach`, header auth. Sender = the website's `/api/reach` |
-| `g7CQZpGssKXuJ8m0` | Account Trail | `18_account-trail/workflows/account-trail.n8n.json` (`.local` variant alongside): **active**; webhook path `account-trail`, header auth. Sender = the PromptPotter app's admin bot, every half hour |
+| `g7CQZpGssKXuJ8m0` | Account Trail | `18_account-trail/workflows/account-trail.n8n.json` (`.local` variant alongside): **active**; webhook path `account-trail`, header auth (`App webhook secret`). Sender = the PromptPotter app's admin bot, every half hour |
 | `E88YP0uFpCZIqykR` | Bot Detector | `20_bot-detector/workflows/bot-detector.n8n.json` (`.local` variant alongside): **active**; daily at 04:00 |
-| `G766da6yCLuQS50T` | Signup Intake → CRM triage | `shared/signup-intake.n8n.json` (`.local` variant alongside) — **active**; live webhook path is `promptpotter-waitlist`, NOT the committed `signup-intake`. Sender = the PromptPotter app; auto-writes the CRM row; account email on. public: `Hosted Signup Form` (the sign-up page itself) |
+| `G766da6yCLuQS50T` | Signup Intake → CRM triage | `shared/signup-intake.n8n.json` (`.local` variant alongside) — **active**; live webhook path is `promptpotter-waitlist`, NOT the committed `signup-intake`; header auth (`App webhook secret`). Sender = the PromptPotter app; auto-writes the CRM row; account email on. public: `Hosted Signup Form` (the sign-up page itself) |
 | `MgChNDz5NCxNJL6H` | visit-log | `15_site-visits/workflows/visit-log.n8n.json` (`.local` variant alongside). public: `Visit Webhook` (the site's beacon, sent by visitors' browsers) |
 | `5JzEQS9I8Xa6dtB6` | visits-prune | `15_site-visits/workflows/visits-prune.n8n.json` (`.local` variant alongside) |
 | `yU2LEnQFvy2aVQY1` | eval-harness | `shared/eval-harness.json` (manual; the base the per-prompt copies start from) |

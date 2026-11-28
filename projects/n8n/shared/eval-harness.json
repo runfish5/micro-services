@@ -11,7 +11,7 @@
         -224
       ],
       "parameters": {
-        "content": "## Eval harness: score any n8n pipeline\n\nGives the nodes between a fixed head and tail two doors: n8n Evaluations and an outside prompt optimizer. Both send the same case and get the same answer.\n\n### How it works\n1. An Evaluation run reads one sheet row (`id`, `query`, `ground_truth`, optional `prompt`, `schema`); an optimizer posts `{case_id, input, expected, prompt, params}` to the webhook.\n2. Parse Eval Input turns both into `case_id`, `input`, `prompt` and `params`. The expected answer is left out, so your nodes never see it.\n3. Your nodes in the middle answer the case; by default one LLM step does.\n4. Build Answer reads the answer from `output`, `text` or the whole last item, cut to `params.answer_fields` when given.\n5. An Evaluation run scores the answer against `ground_truth` and writes it back; a webhook call gets `{case_id, answer, raw}`.\n\n### Setup steps\n- [ ] Paste your nodes between Parse Eval Input and Build Answer, or keep the default LLM step and select its model credential.\n- [ ] Put your production prompt in place of `''` in your prompt expression, so an empty `prompt` runs it.\n- [ ] If your last node returns an object and callers send no `answer_fields`, name the graded field in Build Answer.\n- [ ] Add a header-auth credential (`X-Eval-Secret`) to When Called by Optimizer.\n- [ ] Select the dataset sheet in both sheet nodes and add the columns `predicted` and `score`.\n- [ ] Keep the row limit at 3 until one run's storage is known.\n\nGuide: https://github.com/runfish5/micro-services/tree/main/projects/n8n/shared",
+        "content": "## Eval harness: score any n8n pipeline\n\nGives the nodes between a fixed head and tail two doors: n8n Evaluations and an outside prompt optimizer. Both send the same case and get the same answer.\n\n### How it works\n1. An Evaluation run reads one sheet row (`id`, `query`, `ground_truth`, optional `prompt`, `schema`); an optimizer posts `{case_id, input, expected, prompt, params}` to the webhook.\n2. Parse Eval Input turns both into `case_id`, `input`, `prompt` and `params`. The expected answer is left out, so your nodes never see it.\n3. Your nodes in the middle answer the case; by default one LLM step does.\n4. Build Answer reads the answer from `output`, `text` or the whole last item, cut to `params.answer_fields` when given.\n5. An Evaluation run scores the answer against `ground_truth` and writes it back; a webhook call gets `{case_id, answer, raw}`.\n\n### Setup steps\n- [ ] Paste your nodes between Parse Eval Input and Build Answer, or keep the default LLM step and select its model credential.\n- [ ] Put your production prompt in place of `''` in your prompt expression, so an empty `prompt` runs it.\n- [ ] If your last node returns an object and callers send no `answer_fields`, name the graded field in Build Answer.\n- [ ] Add a header-auth credential (`X-Webhook-Secret`) to When Called by Optimizer.\n- [ ] Select the dataset sheet in both sheet nodes and add the columns `predicted` and `score`.\n- [ ] Keep the row limit at 3 until one run's storage is known.\n\nGuide: https://github.com/runfish5/micro-services/tree/main/projects/n8n/shared",
         "height": 800,
         "width": 480
       }
@@ -116,11 +116,11 @@
       },
       "credentials": {
         "httpHeaderAuth": {
-          "id": "CREDENTIAL_ID_EVAL_HARNESS_SECRET",
-          "name": "Eval harness shared secret"
+          "id": "CREDENTIAL_ID_APP_WEBHOOK_SECRET",
+          "name": "App webhook secret"
         }
       },
-      "notes": "Header X-Eval-Secret. Body: { case_id, input, expected, prompt, params }.\nprompt \"\" = the production prompt. expected is never passed on: the caller grades.",
+      "notes": "Header X-Webhook-Secret. Body: { case_id, input, expected, prompt, params }.\nprompt \"\" = the production prompt. expected is never passed on: the caller grades.",
       "notesInFlow": false
     },
     {

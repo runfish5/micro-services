@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Take signups into a records store with a Telegram alert\n\nA generic intake door for inbound people, with or without a website. Every signup is stored, checked against your contact book, mailed a confirmation and announced on Telegram. It shows how anyone can capture inbound interest without writing a backend.\n\n### How it works\n1. Takes a signup from a webhook your site posts to, or from a form page n8n hosts for you.\n2. Shapes both into one record and looks the address up in the contact book.\n3. Keeps the signup in a records store, one row per address, and writes the contact row.\n4. Sends a confirmation email whose text is rendered by your site.\n5. Alerts you on Telegram with the contact's current record.\n\n### Setup steps\n- [ ] Import a records store (`19_records-store`) and select it in **Keep Signup**. With the Google Sheets store, give a `signups` tab these headers: `at  email  first_name  surname  use_case  source  signup_timestamp  known_in_crm`\n- [ ] Connect a Google Sheets credential and pick the contact book in the two contact nodes\n- [ ] Connect a Telegram bot credential and set your chat ID in **Send Signup Alert**\n- [ ] Set the URL in **Render Email** to your confirmation-email endpoint and connect Gmail in **Send Confirmation Email**\n- [ ] Activate, then give the webhook's production URL to your site, or share the form URL\n\n[Project page](https://github.com/runfish5/micro-services/blob/main/projects/n8n/shared/README.md)",
+        "content": "## Take signups into a records store with a Telegram alert\n\nA generic intake door for inbound people, with or without a website. Every signup is stored, checked against your contact book, mailed a confirmation and announced on Telegram. It shows how anyone can capture inbound interest without writing a backend.\n\n### How it works\n1. Takes a signup from a webhook your site posts to, or from a form page n8n hosts for you.\n2. Shapes both into one record and looks the address up in the contact book.\n3. Keeps the signup in a records store, one row per address, and writes the contact row.\n4. Sends a confirmation email whose text is rendered by your site.\n5. Alerts you on Telegram with the contact's current record.\n\n### Setup steps\n- [ ] Import a records store (`19_records-store`) and select it in **Keep Signup**. With the Google Sheets store, give a `signups` tab these headers: `at  email  first_name  surname  use_case  source  signup_timestamp  known_in_crm`\n- [ ] Connect a Google Sheets credential and pick the contact book in the two contact nodes\n- [ ] Connect a Telegram bot credential and set your chat ID in **Send Signup Alert**\n- [ ] Set the URL in **Render Email** to your confirmation-email endpoint and connect Gmail in **Send Confirmation Email**\n- [ ] Bind a **Header Auth** credential on **Signup Webhook** (name `X-Webhook-Secret`, a long random value) and give your site the same secret\n- [ ] Activate, then give the webhook's production URL to your site, or share the form URL\n\n[Project page](https://github.com/runfish5/micro-services/blob/main/projects/n8n/shared/README.md)",
         "height": 760,
         "width": 480
       },
@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "content": "## Take a signup from a site\n\n`POST /webhook/signup-intake` with `{ email, name, use_case, signup_source }`. Answers at once, then processes.",
+        "content": "## Take a signup from a site\n\n`POST /webhook/signup-intake` with `{ email, name, use_case, signup_source }` and the header `X-Webhook-Secret`. Answers at once, then processes.",
         "height": 460,
         "width": 460,
         "color": 7
@@ -84,6 +84,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "signup-intake",
+        "authentication": "headerAuth",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -95,7 +96,13 @@
         120,
         40
       ],
-      "webhookId": "signup-intake-hook"
+      "webhookId": "signup-intake-hook",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CREDENTIAL_ID_APP_WEBHOOK_SECRET",
+          "name": "App webhook secret"
+        }
+      }
     },
     {
       "parameters": {

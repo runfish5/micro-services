@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Print what each app account did in the morning briefing\n\nWho signed in to an app and what each account did, printed in the morning briefing as the **APP** section, and a watch that tells Telegram when the box goes quiet.\n\n### How it works\n**The app tells; this workflow never asks.** The app POSTs the whole last day every half hour and this workflow keeps the newest in its static data. A day with no send shows as *Stale*, not as a quiet day.\n\n**Watch the Box** runs every 15 minutes and sends one line when something changes: no send for 75 minutes, or the app's public health URL failing. And one more when it is back. A broken probe in `health` is not sent from here: the box's admin bot already Telegrams it, and the briefing lists it.\n\n### Setup steps\n1. Create a **Header Auth** credential: name `X-Trail-Secret`, value a long random string. Bind it on **When Trail Is Sent**.\n2. Give the app this webhook's Production URL and the same secret.\n3. In **Watch the Box**, set `APP_HEALTH_URL` to the app's public health URL; pick your Telegram credential and chat in **Send Box Alert**.\n4. Activate, then add one line to the briefing's **Plugins** node: `{ key: 'app', order: 37, workflowId: '<this id>', enabled: true, ...ctx }`.\n\nBody: `{ as_of, accounts: [{ who, lines }], unreadable, health }`, `health` = `{ \"<probe>\": { state: \"held\"|\"broken\", since, fix } }`. A line is `{ at, what, subject, campaign, dataset, by }`, `at` in UTC.",
+        "content": "## Print what each app account did in the morning briefing\n\nWho signed in to an app and what each account did, printed in the morning briefing as the **APP** section, and a watch that tells Telegram when the box goes quiet.\n\n### How it works\n**The app tells; this workflow never asks.** The app POSTs the whole last day every half hour and this workflow keeps the newest in its static data. A day with no send shows as *Stale*, not as a quiet day.\n\n**Watch the Box** runs every 15 minutes and sends one line when something changes: no send for 75 minutes, or the app's public health URL failing. And one more when it is back. A broken probe in `health` is not sent from here: the box's admin bot already Telegrams it, and the briefing lists it.\n\n### Setup steps\n1. Bind the app's **Header Auth** credential on **When Trail Is Sent**: name `X-Webhook-Secret`, value a long random string. One credential guards every webhook the app calls.\n2. Give the app this webhook's Production URL and the same secret.\n3. In **Watch the Box**, set `APP_HEALTH_URL` to the app's public health URL; pick your Telegram credential and chat in **Send Box Alert**.\n4. Activate, then add one line to the briefing's **Plugins** node: `{ key: 'app', order: 37, workflowId: '<this id>', enabled: true, ...ctx }`.\n\nBody: `{ as_of, accounts: [{ who, lines }], unreadable, health }`, `health` = `{ \"<probe>\": { state: \"held\"|\"broken\", since, fix } }`. A line is `{ at, what, subject, campaign, dataset, by }`, `at` in UTC.",
         "height": 560,
         "width": 480
       },
@@ -67,8 +67,8 @@
       "webhookId": "account-trail",
       "credentials": {
         "httpHeaderAuth": {
-          "id": "CREDENTIAL_ID_TRAIL_SECRET",
-          "name": "Trail shared secret"
+          "id": "CREDENTIAL_ID_APP_WEBHOOK_SECRET",
+          "name": "App webhook secret"
         }
       },
       "notes": "Body: as_of, accounts [{ who, rows }], unreadable.\nAnswers 200 only once the trail is kept."

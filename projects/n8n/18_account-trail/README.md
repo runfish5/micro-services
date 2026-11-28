@@ -16,8 +16,9 @@ this workflow keeps the newest in its static data. Nothing is written to a sheet
 - Each send replaces the last, so a missed one costs freshness only.
 - A trail older than two hours prints a `Stale` line with its time: an offline app must not read
   as a quiet day.
-- The door listens only to a sender that holds the shared secret, sent as the `X-Trail-Secret`
-  header. Anyone else gets `403`, and a body that is not a trail gets `500`.
+- The door listens only to a sender that holds the shared secret, sent as the `X-Webhook-Secret`
+  header: the one credential every webhook the app calls checks. Anyone else gets `403`, and a body
+  that is not a trail gets `500`.
 - Successful executions are not saved: they carry addresses.
 
 ## Body
