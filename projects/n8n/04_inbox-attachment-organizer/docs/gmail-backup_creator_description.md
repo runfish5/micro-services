@@ -2,7 +2,7 @@
 
 Before you let an automation loose on your inbox, take a copy you can go back to. This workflow
 saves every email as an `.eml` file in your Drive, plus all labels, proves the copy is complete,
-and restores from it through a form.
+and restores from it.
 
 > ### 🛡️ Why This Workflow Is Safe to Run on Your Real Inbox
 >
@@ -11,7 +11,7 @@ and restores from it through a form.
 > * **Gentle on your n8n.** Emails go straight from Gmail to Drive in small chunks. They are never stored in n8n's own database, and the chunk runs keep no history.
 > * **New mail stays safe.** A restore only touches emails that existed at backup time. Deleted emails come back from their `.eml`.
 > * **Your own changes stay safe.** A restore only resets the labels you list. What you read, starred or archived stays as you left it.
-> * **No accidental restore.** Restore has its own form. It shows exactly what will change and waits until you type `RESTORE <count>`.
+> * **No accidental restore.** A restore run first shows exactly what will change, and does it only on a second run with `RESTORE <count>` typed into **Config**. It has no public form: only you, in your n8n editor, can start it.
 
 **Good to know**
 
@@ -25,7 +25,7 @@ and restores from it through a form.
 1. Saves every email not yet backed up as an `.eml` file in Google Drive, 25 per chunk.
 2. Saves all labels as a JSON snapshot, reads it back and compares it with the mailbox and with Gmail's own count. The run stops if anything is missing.
 3. `verify` shows exactly which labels changed since a snapshot.
-4. The separate restore form sets the labels back and imports deleted emails again.
+4. `restore` sets the labels back and imports deleted emails again.
 
 # Set up steps
 

@@ -13,15 +13,17 @@ other workflow and none calls it.
 |---|---|---|
 | `backup` (default) | saves every email as a complete `.eml` file in Drive (folder `gmail-backup`, only emails without a file yet, 25 per chunk), then every email's labels as a JSON snapshot. Reads the snapshot back and **stops with an error** unless both match the mailbox | no |
 | `verify` | compares a snapshot with the mailbox as it is now and lists what changed | no |
-| restore (own form trigger) | shows what would change, then, only after you type `RESTORE <count>`: resets the labels `n8n`, `gdr` and `inProgress`, and imports deleted emails back from their `.eml` with the labels they had. What you read or archived yourself, and mail that arrived after the backup, stay untouched | yes |
+| `restore` | shows what would change, then, only on a second run with `RESTORE <count>` in `restore_confirm`: resets the labels `n8n`, `gdr` and `inProgress`, and imports deleted emails back from their `.eml` with the labels they had. What you read or archived yourself, and mail that arrived after the backup, stay untouched | yes |
 
 Other **Config** fields: `backup_folder_id` (where the snapshots go; `root` = top of My Drive),
-`snapshot_file_id` (for `verify`), `scope` (optional Gmail search that limits the backup to part
-of the mailbox; empty = everything).
+`snapshot_file_id` (for `verify` and `restore`), `restore_confirm` (the phrase a restore run asks
+for), `scope` (optional Gmail search that limits the backup to part of the mailbox; empty =
+everything).
 
-**Three entry points on one canvas:** the button (backup or verify), the restore form, and
-**When Saving Email Chunk**, which only the workflow itself calls, once per 25 emails. That
-self-call keeps one run from holding the raw mailbox; it is why the workflow must be **published**.
+**Two entry points on one canvas:** the button (all three modes) and **When Saving Email Chunk**,
+which only the workflow itself calls, once per 25 emails. That self-call keeps one run from holding
+the raw mailbox; it is why the workflow must be **published**. Restore has no form on purpose: a
+published form is a public URL, and the editor is behind your n8n login.
 
 ## How to use it
 
@@ -30,8 +32,10 @@ self-call keeps one run from holding the raw mailbox; it is why the workflow mus
 2. **Do the job** you wanted the backup for.
 3. **See what it changed** (optional): set `action: verify`, paste the ID into
    `snapshot_file_id`, click again.
-4. **Undo it** (only if needed): click ▶ on **When Restore Requested**, open the form, enter the
-   ID. It shows the changes and waits for `RESTORE <count>`.
+4. **Undo it** (only if needed): set `action: restore`, the ID in `snapshot_file_id`, click. The
+   output of **Compute Restore Plan** shows the changes and `confirm_with: RESTORE <count>`. Put that
+   phrase into `restore_confirm` and click again. The plan is recomputed on every run, so the phrase
+   only matches while the mailbox still differs by that count.
 
 A restore resets labels and brings deleted emails back. It does **not** remove files a workflow
 saved to Drive or rows it wrote to a sheet.

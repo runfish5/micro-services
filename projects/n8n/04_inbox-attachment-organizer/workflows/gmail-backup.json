@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Gmail backup with restore\n\n### How it works\n1. Reads every email in the mailbox with its labels.\n2. Saves every email as a complete .eml file in Drive (folder `gmail-backup`, only new ones), then the labels as a JSON snapshot.\n3. Reads the snapshot back and stops with an error unless files and labels match the mailbox.\n4. On `verify`, reports what changed since a snapshot.\n5. Restore is a separate flow with its own form: it resets labels and imports deleted emails back.\n\n### Setup\n- [ ] Connect Gmail and Google Drive credentials\n- [ ] Publish this workflow: it calls itself to save emails in chunks\n- [ ] Optional: set `backup_folder_id` in **Config** (default `root` = top of My Drive)\n- [ ] Click ▶ on **When Clicking Execute** (the other two triggers are not for this). **Compare Snapshot to Mailbox** shows `verified: true` and the snapshot link and ID\n- [ ] For `verify`, set `action` to `verify` and paste that link or ID into `snapshot_file_id`\n- [ ] To restore, click ▶ on **When Restore Requested** and open the form\n\n### Customization\nChange `RESTORE_LABELS` in **Compute Restore Plan** to restore more or fewer labels. Set `scope` in **Config** to a Gmail search to back up only part of the mailbox.\n",
+        "content": "## Gmail backup with restore\n\n### How it works\n1. Reads every email in the mailbox with its labels.\n2. Saves every email as a complete .eml file in Drive (folder `gmail-backup`, only new ones), then the labels as a JSON snapshot.\n3. Reads the snapshot back and stops with an error unless files and labels match the mailbox.\n4. On `verify`, reports what changed since a snapshot.\n5. On `restore`, shows what a restore would change, and only does it once you confirm.\n\n### Setup\n- [ ] Connect Gmail and Google Drive credentials\n- [ ] Publish this workflow: it calls itself to save emails in chunks\n- [ ] Optional: set `backup_folder_id` in **Config** (default `root` = top of My Drive)\n- [ ] Click ▶ on **When Clicking Execute** (the other trigger is only for the chunk self-call). **Compare Snapshot to Mailbox** shows `verified: true` and the snapshot link and ID\n- [ ] For `verify`, set `action` to `verify` and paste that link or ID into `snapshot_file_id`\n- [ ] To restore, set `action` to `restore` and the snapshot in `snapshot_file_id`, run, then put the `confirm_with` phrase of **Compute Restore Plan** into `restore_confirm` and run again\n\n### Customization\nChange `RESTORE_LABELS` in **Compute Restore Plan** to restore more or fewer labels. Set `scope` in **Config** to a Gmail search to back up only part of the mailbox.\n",
         "height": 820,
         "width": 480
       },
@@ -11,14 +11,14 @@
       "typeVersion": 1,
       "position": [
         -256,
-        864
+        208
       ],
       "id": "0d0d412f-6a6e-4b5d-96a9-8f2ad47a2e35",
       "name": "Sticky Note"
     },
     {
       "parameters": {
-        "content": "## 1. Start here\nClick ▶ on **When Clicking Execute**. `action` in **Config**: `backup` (default) or `verify`.",
+        "content": "## 1. Start here\nClick ▶ on **When Clicking Execute**. `action` in **Config**: `backup` (default), `verify` or `restore`.",
         "height": 352,
         "width": 432,
         "color": 7
@@ -66,8 +66,8 @@
     },
     {
       "parameters": {
-        "content": "## Only to undo: restore from a snapshot\nClick ▶ on **When Restore Requested** and open the form. Resets the labels `n8n`, `gdr` and `inProgress`, and imports deleted emails back from their .eml files. Mail that arrived later is never touched. Needs a typed `RESTORE <count>`.",
-        "height": 576,
+        "content": "## Only to undo: restore from a snapshot\nSet `action: restore` in **Config**. Run 1 shows the plan; run 2, with its `RESTORE <count>` in `restore_confirm`, resets the labels `n8n`, `gdr` and `inProgress`, and imports deleted emails back from their .eml files. Mail that arrived later is never touched.",
+        "height": 544,
         "width": 3136,
         "color": 7
       },
@@ -75,7 +75,7 @@
       "typeVersion": 1,
       "position": [
         240,
-        1328
+        1360
       ],
       "id": "aacb6474-aba9-5b45-a3d4-aaa9c2c662d5",
       "name": "Sticky Note Restore"
@@ -148,6 +148,12 @@
             {
               "id": "25554f33-036e-522d-a286-5fb770de2fff",
               "name": "scope",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+              "name": "restore_confirm",
               "type": "string",
               "value": ""
             }
@@ -360,60 +366,38 @@
       }
     },
     {
-      "name": "When Restore Requested",
-      "type": "n8n-nodes-base.formTrigger",
-      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d5b3e4f6-7081-4c9d-aebf-2a3b4c5d6e7f",
+              "leftValue": "={{ $('Config').first().json.action === 'restore' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
       "position": [
         304,
         1600
       ],
-      "webhookId": "1e805494-8346-5612-a128-a4cd76f2e16a",
-      "parameters": {
-        "path": "d06260fa-5ddf-522b-9752-3d4fea4151b5",
-        "formTitle": "Restore Gmail labels from a snapshot",
-        "formDescription": "Step 1 of 2. Nothing changes yet: the next page shows exactly what a restore would change, and asks you to confirm.\n\nWhere to find the snapshot: every backup run shows snapshot_file_id and snapshot_link in the output of Compare Snapshot to Mailbox. Or open Google Drive, right-click the file gmail-labels-<date>.json, choose Share > Copy link, and paste the whole link here.\n\nReading the mailbox takes about 3 minutes per 800 emails, so the next page takes a moment.",
-        "formFields": {
-          "values": [
-            {
-              "fieldLabel": "Snapshot file ID or link",
-              "requiredField": true,
-              "placeholder": "1t_gks... or https://drive.google.com/file/d/..."
-            }
-          ]
-        },
-        "options": {
-          "buttonLabel": "Show what would change",
-          "appendAttribution": false
-        }
-      },
-      "id": "d09de2ce-8286-53c6-be20-a3dce53a35b3"
-    },
-    {
-      "name": "Confirm Restore",
-      "type": "n8n-nodes-base.form",
-      "typeVersion": 1,
-      "position": [
-        1200,
-        1600
-      ],
-      "webhookId": "3862adb8-55b8-5b7c-abba-cbcde2228088",
-      "parameters": {
-        "formFields": {
-          "values": [
-            {
-              "fieldLabel": "Confirmation",
-              "requiredField": true,
-              "placeholder": "Type the phrase shown above"
-            }
-          ]
-        },
-        "options": {
-          "formTitle": "Step 2 of 2: confirm restore",
-          "formDescription": "=Snapshot taken {{ $json.snapshot_taken_at }}.\n\n{{ $json.changed }} emails will get their labels set back to the snapshot.\nOnly these labels are reset: {{ $json.restoring_labels }}. Everything else stays as it is now.\n{{ $json.reimport }} deleted emails will be imported back from the backup, with the labels they had.\n{{ $json.missing }} deleted emails have no backup file and can't be restored.\n{{ $json.drafts_gone }} drafts were sent, edited or discarded since and are not restored.\n{{ $json.new_since_snapshot }} emails arrived later and stay untouched.\n\nTo go ahead, type exactly:  RESTORE {{ $json.total }}",
-          "buttonLabel": "Restore"
-        }
-      },
-      "id": "41dbb2c2-01dc-58db-885b-7c0e7f48cdf2"
+      "id": "c4a2d3e5-6f70-4b8c-9dae-1f2a3b4c5d6e",
+      "name": "If Restore Requested",
+      "typeVersion": 2.2
     },
     {
       "name": "If Phrase Matches",
@@ -434,7 +418,7 @@
           "conditions": [
             {
               "id": "88a27093-4b96-5f45-b612-3219b971c503",
-              "leftValue": "={{ ($json.Confirmation || '').trim() }}",
+              "leftValue": "={{ String($('Config').first().json.restore_confirm || '').trim() }}",
               "rightValue": "=RESTORE {{ $('Compute Restore Plan').first().json.total }}",
               "operator": {
                 "type": "string",
@@ -471,41 +455,6 @@
       "id": "54413f9f-b1fd-5aa9-b27c-29f8c24d59c1"
     },
     {
-      "name": "Show Restore Result",
-      "type": "n8n-nodes-base.form",
-      "typeVersion": 1,
-      "position": [
-        3216,
-        1504
-      ],
-      "webhookId": "9073beff-c6fa-5525-8dad-82d3818e86f9",
-      "executeOnce": true,
-      "parameters": {
-        "operation": "completion",
-        "completionTitle": "Restore done",
-        "completionMessage": "=Reset the labels of {{ $('Compute Restore Plan').first().json.changed }} emails and imported {{ $('Compute Restore Plan').first().json.reimport }} deleted emails back from the backup. To double-check, run verify with a new backup: the imported emails come back with new ids.",
-        "options": {}
-      },
-      "id": "7677289e-f1d9-593c-819f-8912c06f17b3"
-    },
-    {
-      "name": "Show Restore Cancelled",
-      "type": "n8n-nodes-base.form",
-      "typeVersion": 1,
-      "position": [
-        1648,
-        1728
-      ],
-      "webhookId": "1f79542f-4407-5cbc-b3c9-68d771a0f2b0",
-      "parameters": {
-        "operation": "completion",
-        "completionTitle": "Nothing was changed",
-        "completionMessage": "={{ $('Compute Restore Plan').first().json.total === 0 ? 'The mailbox already matches this snapshot. There is nothing to restore.' : 'The confirmation did not match the phrase, so nothing was touched. Start the form again to retry.' }}",
-        "options": {}
-      },
-      "id": "3d9ef2d4-a690-5d27-9454-a18ca473b269"
-    },
-    {
       "parameters": {
         "operation": "getAll",
         "returnAll": true,
@@ -535,7 +484,7 @@
         "fileId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ (String($('When Restore Requested').first().json['Snapshot file ID or link']).match(/[-\\w]{25,}/) || [''])[0] }}"
+          "value": "={{ (String($('Config').first().json.snapshot_file_id).match(/[-\\w]{25,}/) || [''])[0] }}"
         },
         "options": {}
       },
@@ -557,7 +506,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// What a restore would do, for the emails in the snapshot only. Emails that arrived later are never touched.\n// - email still there, labels differ: reset the workflow's labels\n// - email gone: re-import it from its .eml backup, with the labels it had\nconst snap = JSON.parse((await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8'));\n\n// n8n's Gmail node returns labels as [{id, name}], the raw API as labelIds. Accept both.\nconst labelsOf = j => j.labelIds ?? (j.labels || []).map(l => l.id);\n// Gmail sets these itself. They can't be added or removed.\nconst FIXED = new Set(['SENT', 'DRAFT', 'CHAT']);\n\n// Restore resets ONLY these labels, by name: by default the ones the inbox attachment organizer sets.\n// Your own reading, starring and archiving is never undone.\n// Add 'INBOX' once a workflow archives emails. An empty list restores every label.\nconst RESTORE_LABELS = ['n8n', 'gdr', 'inProgress'];\n\nconst idOf = {};\nfor (const i of $('List Current Labels').all()) for (const l of i.json.labels || []) idOf[l.name] = l.id;\nfor (const [id, name] of Object.entries(snap.label_names || {})) idOf[name] ??= id;\nconst scope = RESTORE_LABELS.length ? new Set(RESTORE_LABELS.map(n => idOf[n] ?? n)) : null;\nconst restorable = l => !FIXED.has(l) && (!scope || scope.has(l));\n\nconst now = new Map($('List Current Labels').all().map(i => [i.json.id, labelsOf(i.json)]));\nif (now.size && [...now.values()].every(l => l.length === 0)) {\n  throw new Error('No labels found on any current message: the label field was not read. Nothing restored.');\n}\nconst changes = [], missing = [], reimport = [];\n// A draft that is gone was sent, edited or discarded: Gmail gives a draft a new id on every\n// edit. Importing it back would leave a stray copy next to the sent email.\nlet draftsGone = 0;\nfor (const m of snap.messages) {\n  const cur = now.get(m.id);\n  if (!cur) {\n    if (m.labelIds.includes('DRAFT')) { draftsGone++; continue; }\n    const fileId = (snap.eml_files || {})[m.id];\n    if (fileId) reimport.push({ snapshot_id: m.id, file_id: fileId, labels: m.labelIds.filter(l => !FIXED.has(l)) });\n    else missing.push(m.id);\n    continue;\n  }\n  const add = m.labelIds.filter(l => !cur.includes(l) && restorable(l));\n  const remove = cur.filter(l => !m.labelIds.includes(l) && restorable(l));\n  if (add.length || remove.length) changes.push({ id: m.id, add, remove });\n}\nconst inSnapshot = new Set(snap.messages.map(m => m.id));\nreturn [{ json: {\n  snapshot_taken_at: snap.taken_at,\n  restoring_labels: RESTORE_LABELS.length ? RESTORE_LABELS.join(', ') : 'all labels',\n  changed: changes.length,\n  reimport: reimport.length,\n  missing: missing.length,          // deleted, and this snapshot has no .eml for them\n  drafts_gone: draftsGone,          // sent, edited or discarded since: not restored\n  total: changes.length + reimport.length,\n  new_since_snapshot: [...now.keys()].filter(id => !inSnapshot.has(id)).length,\n  changes,\n  reimports: reimport,\n} }];"
+        "jsCode": "// What a restore would do, for the emails in the snapshot only. Emails that arrived later are never touched.\n// - email still there, labels differ: reset the workflow's labels\n// - email gone: re-import it from its .eml backup, with the labels it had\nconst snap = JSON.parse((await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8'));\n\n// n8n's Gmail node returns labels as [{id, name}], the raw API as labelIds. Accept both.\nconst labelsOf = j => j.labelIds ?? (j.labels || []).map(l => l.id);\n// Gmail sets these itself. They can't be added or removed.\nconst FIXED = new Set(['SENT', 'DRAFT', 'CHAT']);\n\n// Restore resets ONLY these labels, by name: by default the ones the inbox attachment organizer sets.\n// Your own reading, starring and archiving is never undone.\n// Add 'INBOX' once a workflow archives emails. An empty list restores every label.\nconst RESTORE_LABELS = ['n8n', 'gdr', 'inProgress'];\n\nconst idOf = {};\nfor (const i of $('List Current Labels').all()) for (const l of i.json.labels || []) idOf[l.name] = l.id;\nfor (const [id, name] of Object.entries(snap.label_names || {})) idOf[name] ??= id;\nconst scope = RESTORE_LABELS.length ? new Set(RESTORE_LABELS.map(n => idOf[n] ?? n)) : null;\nconst restorable = l => !FIXED.has(l) && (!scope || scope.has(l));\n\nconst now = new Map($('List Current Labels').all().map(i => [i.json.id, labelsOf(i.json)]));\nif (now.size && [...now.values()].every(l => l.length === 0)) {\n  throw new Error('No labels found on any current message: the label field was not read. Nothing restored.');\n}\nconst changes = [], missing = [], reimport = [];\n// A draft that is gone was sent, edited or discarded: Gmail gives a draft a new id on every\n// edit. Importing it back would leave a stray copy next to the sent email.\nlet draftsGone = 0;\nfor (const m of snap.messages) {\n  const cur = now.get(m.id);\n  if (!cur) {\n    if (m.labelIds.includes('DRAFT')) { draftsGone++; continue; }\n    const fileId = (snap.eml_files || {})[m.id];\n    if (fileId) reimport.push({ snapshot_id: m.id, file_id: fileId, labels: m.labelIds.filter(l => !FIXED.has(l)) });\n    else missing.push(m.id);\n    continue;\n  }\n  const add = m.labelIds.filter(l => !cur.includes(l) && restorable(l));\n  const remove = cur.filter(l => !m.labelIds.includes(l) && restorable(l));\n  if (add.length || remove.length) changes.push({ id: m.id, add, remove });\n}\nconst inSnapshot = new Set(snap.messages.map(m => m.id));\nreturn [{ json: {\n  snapshot_taken_at: snap.taken_at,\n  restoring_labels: RESTORE_LABELS.length ? RESTORE_LABELS.join(', ') : 'all labels',\n  changed: changes.length,\n  reimport: reimport.length,\n  missing: missing.length,          // deleted, and this snapshot has no .eml for them\n  drafts_gone: draftsGone,          // sent, edited or discarded since: not restored\n  total: changes.length + reimport.length,\n  // Type this into restore_confirm in Config and run again to restore.\n  confirm_with: 'RESTORE ' + (changes.length + reimport.length),\n  new_since_snapshot: [...now.keys()].filter(id => !inSnapshot.has(id)).length,\n  changes,\n  reimports: reimport,\n} }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1043,7 +992,9 @@
         944
       ],
       "id": "66d0d06d-076a-5576-a9fb-d103af5dd61c",
-      "name": "Save Email Chunk"
+      "name": "Save Email Chunk",
+      "notes": "ids: ={{ $json.ids }}\nfolder_id: ={{ $json.folder_id }}",
+      "notesInFlow": false
     },
     {
       "parameters": {
@@ -1093,22 +1044,6 @@
       ],
       "id": "f40a915a-c16a-5145-a180-6f08f1dfcf61",
       "name": "Return Saved Files"
-    },
-    {
-      "parameters": {
-        "content": "## Inputs\nids: ={{ $json.ids }}\nfolder_id: ={{ $json.folder_id }}",
-        "height": 120,
-        "width": 300,
-        "color": 5
-      },
-      "id": "c45fff4f-28fa-5ab6-895d-ddf9f65a1767",
-      "name": "Sticky Inputs Email Chunk",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        2960,
-        944
-      ]
     }
   ],
   "connections": {
@@ -1125,6 +1060,24 @@
     },
     "Config": {
       "main": [
+        [
+          {
+            "node": "If Restore Requested",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Restore Requested": {
+      "main": [
+        [
+          {
+            "node": "List Current Labels",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Fetch Mailbox Size",
@@ -1207,28 +1160,6 @@
         ]
       ]
     },
-    "When Restore Requested": {
-      "main": [
-        [
-          {
-            "node": "List Current Labels",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Confirm Restore": {
-      "main": [
-        [
-          {
-            "node": "If Phrase Matches",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "If Phrase Matches": {
       "main": [
         [
@@ -1238,24 +1169,7 @@
             "index": 0
           }
         ],
-        [
-          {
-            "node": "Show Restore Cancelled",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Restore Labels in Gmail": {
-      "main": [
-        [
-          {
-            "node": "Show Restore Result",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "List Current Labels": {
@@ -1364,7 +1278,7 @@
       "main": [
         [
           {
-            "node": "Confirm Restore",
+            "node": "If Phrase Matches",
             "type": "main",
             "index": 0
           }

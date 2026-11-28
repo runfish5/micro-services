@@ -46,9 +46,8 @@ Callers give the LLM node an error output, pass `error`, `model`, `attempt` (`$r
 Generic signup / waitlist **intake door**. Two ways in (a webhook for senders
 that have a site, and an n8n-hosted form for those that don't) → checks the CRM
 (`Entries`) to see if the person is already known → keeps them in the `signups`
-table of a records store ([`19_records-store`](../19_records-store/README.md)) → Telegram notification with one-tap **Add to CRM**
-/ **Dismiss**. After you tap, the message keeps the signup details, stamps your
-decision, and the buttons are removed.
+table of a records store ([`19_records-store`](../19_records-store/README.md)) and writes the
+contact row → Telegram notification with the signup details.
 
 **Already-in-CRM preview.** When the signer is already in `Entries`, the Telegram
 message appends a compact preview of their existing record — `status` (with

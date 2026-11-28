@@ -76,7 +76,7 @@ Consequences of the corrected reading:
 
 **Door 1's sender is now the PromptPotter app**, not the website: on the first `/auth/me` of a new
 account it POSTs `{email, name, use_case, signup_source: 'promptpotter-app'}` here, from
-`presentation/admin_bot.py::forward_new_account_to_crm`, gated on `N8N_SIGNUP_WEBHOOK_URL` — which
+`infrastructure/outbound.py::forward_new_account_to_crm`, gated on `N8N_SIGNUP_WEBHOOK_URL` — which
 must carry the **live** path. The app also sends its own Telegram notice on a separate outbound
 channel, deliberately: that one fires even when this webhook is unset.
 
@@ -97,45 +97,22 @@ changes on the instance, change it here in the same sitting.
 
 ### Every signup joins the CRM — the gate was removed on purpose (2026-08-13)
 
-`Append to Signups` now fans out to **three** branches: `Add Contact to CRM`, `Send Signup Alert`
-and `Render Email`. The CRM row is written for everyone, automatically.
+`Keep Signup` fans out to **three** branches: `Add Contact to CRM`, `Send Signup Alert` and
+`Render Email`. The CRM row is written for everyone, automatically, by operator decision: a contact
+record that exists only after someone taps a button depends on somebody being at their phone.
+Curation happens *after* the write.
 
-This **reverses** the "Signups is the unjudged inbox, Entries is the gated clean list — do not
-collapse them" rule stated below, by operator decision: a contact record that exists only after
-someone taps a button is a contact record that depends on somebody being at their phone, and an
-untapped signup simply never existed. Curation moved *after* the write instead of gating it.
-
-It needed no expression changes. `Add Contact to CRM` reads `$json.email / first_name / surname /
-source / use_case`, which is exactly `Triage`'s output shape and therefore exactly what
-`Append to Signups` emits — the node was already fed a compatible item from `Lookup Signup`.
-
-⚠️ **It DID need a rewire, and the first attempt shipped broken — the lesson generalises.**
-`Add Contact to CRM` was **shared** by both flows, so its downstream (`Flag Promoted` →
-`Mark Promoted` → `Confirm Added`) belonged to the button path. Feeding it from Flow A made a fresh
-signup fall through into that tail and die on `Flag Promoted`, which reads
-`$('Parse Callback')` — a node only the Telegram callback executes. Execution 6354, `status=error`,
-*after* the CRM row and the Telegram alert had already been written: **the visible half succeeded,
-so nothing looked wrong from the outside.**
-
-The fix removed work rather than adding a node: the CRM row now exists before any tap, so the tap no
-longer needs to write it. `Lookup Signup` goes straight to `Flag Promoted`, and
-`Add Contact to CRM` is **terminal** — it is Flow A's alone.
-
-**Reusing a node across two flows silently reuses its downstream.** When wiring into an existing
-node, look at what it feeds before assuming it is a leaf.
+**Reusing a node across two flows silently reuses its downstream.** The first rewire fed the tap
+path's `Add Contact to CRM` from the signup flow, so a fresh signup fell into the tap's tail and died
+on a node only a tap ran (execution 6354), *after* the CRM row and the alert were written: the
+visible half succeeded, so nothing looked wrong. When wiring into an existing node, look at what it
+feeds before assuming it is a leaf.
 
 Two consequences to know:
 
 - **`groups` and `last_topic` are no longer hardcoded to the waitlist.** They are `signup` and
   `={{ 'Signup · ' + $json.source }}`, so an app account is not filed as `website-waitlist`.
   `association` still carries the exact source.
-- ⚠️ **Dismiss does not yet kick anyone out.** `Mark Dismissed` writes `status='dismissed'` to the
-  Signups sheet only; the `Entries` row stays. Deliberately deferred — the buttons are now a triage
-  *log*, not a CRM gate. If removing a contact needs to be real, that is a write to `Entries`, not a
-  fourth meaning for the existing branch.
-
-The JSON keeps its shape untouched — two doors, one pipeline, a human promotion gate — because that
-is the reusable part. No node, connection or expression changed.
 
 ### It stopped being a waitlist (2026-08-14)
 
@@ -146,8 +123,7 @@ note here argued the opposite — that renaming was a purely cosmetic diff not w
 `.local` — and it was right while the thing WAS a waitlist. What changed is not the taste, it is the
 referent: the name now describes a class of user that no longer exists.
 
-**The waitlist is PARKED, not removed.** Both doors, the promotion buttons and the whole pipeline
-stand exactly as they were; only copy moved. Reviving it is re-editing two strings, not rebuilding a
+**The waitlist is PARKED, not removed.** Both doors and the whole pipeline stand exactly as they were; only copy moved. Reviving it is re-editing two strings, not rebuilding a
 flow.
 
 ⚠️ **The live webhook PATH is untouched and must stay that way.** `.local` still reads
@@ -157,7 +133,7 @@ every signup POST the moment it is imported. The node's *name* is cosmetic, its 
 **`account_count` rides the app's POST** — `Shape Web Signup` picks it off `$json.body`, `Normalize`
 carries it through both doors (Door 2 has none, so `0`), and `Send Signup Alert` renders it as
 `*Free tier:* N accounts`. It is deliberately NOT assigned in `Triage`, so it never reaches
-`Append to Signups` — that node is `autoMapInputData` and a new key there means a new Sheet column.
+`Keep Signup`, whose row is the whole item: a new key there is a new column in the `signups` table.
 
 Two **sticky notes** were corrected in both copies, and the distinction is worth stating: node names
 are cosmetics, stickies are documentation. They pointed at `…/api/waitlist-email` and told the
@@ -181,24 +157,16 @@ bindings (the safe way is a small script: take the placeholder file's `nodes`/`c
 re-inject `credentials`, `webhookId`, `parameters.chatId`, `parameters.documentId`, `parameters.sendTo`
 from the local file by node name — and keep the email nodes verbatim from local).
 
-### Two data stores (separate Google Sheets documents)
+### Two data stores
 
-| Store | Doc | Tab | Role | Columns |
-|-------|-----|-----|------|---------|
-| **Signups** | `YOUR_SIGNUPS_SPREADSHEET_ID` | `Sheet1` | Inbox / staging log — *everyone* lands here automatically | `email, first_name, surname, use_case, source, signup_timestamp, known_in_crm, status` |
-| **CRM (Entries)** | `YOUR_ENTRIES_SPREADSHEET_ID` | `Entries` | Curated contact list — only written on a human tap | `email, first_name, surname, status, groups, association, last_topic, notes, contact_created_at, contact_updated_at` |
+| Store | Where | Role | Columns |
+|-------|-------|------|---------|
+| **Signups** | the records store's `signups` table (`Keep Signup`, key `email`) | what each person sent, one row per address | `at, email, first_name, surname, use_case, source, signup_timestamp, known_in_crm` |
+| **CRM (Entries)** | `YOUR_ENTRIES_SPREADSHEET_ID`, tab `Entries` | Contact list — written on every signup | `email, first_name, surname, status, groups, association, last_topic, notes, contact_created_at, contact_updated_at` |
 
-The CRM is **read** on every signup (to flag `known_in_crm`) and, since 2026-08-13, **written on every
-signup too** — see § Every signup joins the CRM above, which supersedes the gated-write design this
-paragraph used to describe. The two stores still differ in *grain*, and that part holds: Signups is the
-append-only arrival log (one row per signup event, with a triage `status`), Entries is the contact list
-(one row per person, upserted on email). Do not collapse those.
-
-### Signups `status` lifecycle
-
-`new` (on append) → `promoted` (tapped Add to CRM) **or** `dismissed` (tapped Dismiss). These are the
-only states. (An earlier `re-engaged` / "Update CRM" state was prototyped and **deliberately removed**
-— see "Removed / do not reintroduce".)
+The CRM is **read** on every signup (to flag `known_in_crm`) and **written** on every signup too
+(§ Every signup joins the CRM). Signups keeps what the person sent; Entries is the contact you curate
+afterwards (`status`, `groups`, `notes`). Do not collapse those.
 
 ---
 
@@ -215,11 +183,12 @@ Signup Webhook (POST /webhook/signup-intake)     Hosted Signup Form (n8n-hosted 
                         ▼
                    CRM Lookup (read Entries by email; alwaysOutputData) — empty item if not found
                         ▼
-                   Triage (Set) — known_in_crm = $json.email ? 'yes':'no'; status='new'; carries signup fields from $('Normalize')
+                   Triage (Set) — known_in_crm = $json.email ? 'yes':'no'; carries signup fields from $('Normalize')
                         ▼
-                   Append to Signups (appendOrUpdate Sheet1, autoMapInputData, match email)
-                        ├──────────────► Send Signup Alert   — operator alert + buttons (Flow B)
-                        └──────────────► Compose Confirmation → Send Confirmation Email  (Flow C, parallel)
+                   Keep Signup (records store: keep, table signups, key email)
+                        ├──────────────► Add Contact to CRM  — upsert into Entries
+                        ├──────────────► Send Signup Alert   — operator alert
+                        └──────────────► Render Email → Send Confirmation Email  (Flow C, parallel)
 ```
 
 - **Door 1 — Signup Webhook**: for senders that have a site. Its original sender was `promptpotter-web`
@@ -245,7 +214,7 @@ Signup Webhook (POST /webhook/signup-intake)     Hosted Signup Form (n8n-hosted 
 
 Design constraints (intentional — do not expand):
 - Read **directly** from `$('CRM Lookup').first().json` inside the Notify text expression. It is *not*
-  routed through `Triage`/`Append`, so the Signups sheet stays clean (8 columns) and `Triage` stays a
+  routed through `Triage`/`Keep Signup`, so the signups table stays clean (8 columns) and `Triage` stays a
   plain Set node.
 - Field selection is curated for "interesting at a glance": `status` (+ `groups`), `last_topic`, and
   the added-date. **`notes` is deliberately omitted** because it can be long.
@@ -253,31 +222,9 @@ Design constraints (intentional — do not expand):
   fresh signup fits ~half a small phone screen, an in-CRM one up to ~one screen — **never more**. If
   you change the field set, keep it short and keep `notes` out (or hard-truncate).
 
-### Flow B — Telegram human-in-the-loop (separate trigger)
-
-```
-Telegram Trigger (callback_query)
-   ▼
-Parse Callback (code) — splits callback_data "action:email" → { action, email, message_id, chat_id, original_text }
-   ▼
-Route Button Tap (switch: addcrm | dismiss)
-   ├─ addcrm ─► Lookup Signup (re-read Signups by email) ─► Flag Promoted ─► Mark Promoted (Signups status='promoted') ─► Confirm Added (editMessageText + "✅ ADDED TO CRM")
-   └─ dismiss ─► Mark Dismissed (Signups status='dismissed') ─► Confirm Dismissed (editMessageText + "🗑 DISMISSED")
-```
-
-- **Buttons carry only `action:email`** (`callback_data: addcrm:{{email}}` / `dismiss:{{email}}`). The
-  full signup record is **not** in the callback payload — `Lookup Signup` re-reads it from the Signups
-  sheet by email. This is why the email is the matching key everywhere.
-- **`Add Contact to CRM`** (appendOrUpdate, match `email`, `defineBelow`) writes a new contact as:
-  `status='lead'`, `groups='website-waitlist'`, `association=source`, `last_topic='Waitlist signup'`,
-  `notes=use_case`, `contact_created_at`/`contact_updated_at=now`. Upsert on email → no duplicates.
-- The confirm nodes (`editMessageText`) re-stamp `original_text` with the decision. **They do not clear
-  the inline keyboard** — current behavior leaves the buttons in place after a tap (a button-clearing
-  variant was prototyped and reverted). If double-tap idempotency ever matters, that's the place.
-
 ### Flow C — confirmation email (parallel branch; template owned by the website)
 
-`Append to Signups` fans out to `Render Email` (HTTP Request) → `Send Confirmation Email` (Gmail).
+`Keep Signup` fans out to `Render Email` (HTTP Request) → `Send Confirmation Email` (Gmail).
 - Runs **in parallel** with the Telegram alert. `Render Email` uses `onError: continueErrorOutput`
   (its error output is intentionally unconnected → on failure nothing downstream runs, the run still
   succeeds) and `Send Confirmation Email` is `onError: continueRegularOutput` — so a render or bounce
@@ -321,11 +268,9 @@ copy/layout/images, edit the website lib + `public/email/` — never this repo.
 
 ### Node / credential map (for binding on import)
 
-- **Google Sheets OAuth** → `CRM Lookup`, `Append to Signups`, `Lookup Signup`, `Add Contact to CRM`,
-  `Mark Promoted`, `Mark Dismissed`. Entries-doc nodes: `CRM Lookup`, `Add Contact to CRM`. All others
-  → Signups doc.
-- **Telegram Bot** → `Send Signup Alert`, `Telegram Trigger`, `Confirm Added`, `Confirm Dismissed`.
-  Set `YOUR_CHAT_ID` on `Send Signup Alert`.
+- **Google Sheets OAuth** → `CRM Lookup`, `Add Contact to CRM` (the Entries doc). The signup row
+  goes through the records store (`Keep Signup`).
+- **Telegram Bot** → `Send Signup Alert`. Set `YOUR_CHAT_ID` on it.
 - **Gmail OAuth** → `Send Confirmation Email`.
 - After activating, copy the Webhook **Production URL** into the sender's own config, and grab the
   **Form Trigger** URL to share/bookmark. The variable this used to name, `N8N_WAITLIST_WEBHOOK_URL`,
@@ -339,9 +284,9 @@ without the operator asking:
 - A `Signup History` lookup node (prior-signup count / sources on the alert).
 - A `🔁 Update CRM` button + `updatecrm` switch branch (`Lookup Signup (Update)` → `Update CRM (Entries)`
   → `Mark Re-engaged` → `Confirm Updated`) and the `re-engaged` status.
-- Converting `Triage` to a Code node, switching `Append to Signups` to `defineBelow`, or clearing the
-  inline keyboard in the confirm nodes.
+- Converting `Triage` to a Code node.
+- Buttons on the alert and a Telegram Trigger here (Keep/Dismiss went 2026-11-28). A bot delivers to
+  one webhook, menu-handler's, so this workflow never receives a tap; the CRM row is written on arrival.
 
 The kept outcome from that round is **only** the compact CRM preview described above. The decision was:
-keep the two-store model and the Add/Dismiss gate simple; surface *context* on the alert, not new
-write-paths.
+keep the two-store model simple; surface *context* on the alert, not new write-paths.

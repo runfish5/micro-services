@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Take signups into a records store with a Telegram triage step\n\nA generic intake door for inbound people, with or without a website. Every signup is stored, checked against your contact book, mailed a confirmation and announced on Telegram, where one tap marks it promoted or dismissed. It shows how anyone can capture inbound interest without writing a backend.\n\n### How it works\n1. Takes a signup from a webhook your site posts to, or from a form page n8n hosts for you.\n2. Shapes both into one record and looks the address up in the contact book.\n3. Keeps the signup in a records store, one row per address, and writes the contact row.\n4. Sends a confirmation email whose text is rendered by your site.\n5. Alerts you on Telegram with the contact's current record and two buttons.\n6. Marks the signup promoted or dismissed when you tap one.\n\n### Setup steps\n- [ ] Import a records store (`19_records-store`) and select it in the three store nodes. With the Google Sheets store, give a `signups` tab these headers: `at  email  first_name  surname  use_case  source  signup_timestamp  known_in_crm  status`\n- [ ] Connect a Google Sheets credential and pick the contact book in the two contact nodes\n- [ ] Connect a Telegram bot credential and set your chat ID in **Send Signup Alert**\n- [ ] Set the URL in **Render Email** to your confirmation-email endpoint and connect Gmail in **Send Confirmation Email**\n- [ ] Activate, then give the webhook's production URL to your site, or share the form URL\n\n[Project page](https://github.com/runfish5/micro-services/blob/main/projects/n8n/shared/README.md)",
+        "content": "## Take signups into a records store with a Telegram alert\n\nA generic intake door for inbound people, with or without a website. Every signup is stored, checked against your contact book, mailed a confirmation and announced on Telegram. It shows how anyone can capture inbound interest without writing a backend.\n\n### How it works\n1. Takes a signup from a webhook your site posts to, or from a form page n8n hosts for you.\n2. Shapes both into one record and looks the address up in the contact book.\n3. Keeps the signup in a records store, one row per address, and writes the contact row.\n4. Sends a confirmation email whose text is rendered by your site.\n5. Alerts you on Telegram with the contact's current record.\n\n### Setup steps\n- [ ] Import a records store (`19_records-store`) and select it in **Keep Signup**. With the Google Sheets store, give a `signups` tab these headers: `at  email  first_name  surname  use_case  source  signup_timestamp  known_in_crm`\n- [ ] Connect a Google Sheets credential and pick the contact book in the two contact nodes\n- [ ] Connect a Telegram bot credential and set your chat ID in **Send Signup Alert**\n- [ ] Set the URL in **Render Email** to your confirmation-email endpoint and connect Gmail in **Send Confirmation Email**\n- [ ] Activate, then give the webhook's production URL to your site, or share the form URL\n\n[Project page](https://github.com/runfish5/micro-services/blob/main/projects/n8n/shared/README.md)",
         "height": 760,
         "width": 480
       },
@@ -78,22 +78,6 @@
       "position": [
         1460,
         40
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## Act on a button tap\n\nThe alert buttons arrive here. The signup row is marked promoted or dismissed; the message keeps its details and loses its buttons.",
-        "height": 500,
-        "width": 1800,
-        "color": 7
-      },
-      "id": "a1b2c3d4-0066-4066-8066-000000000066",
-      "name": "Button section",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        60,
-        880
       ]
     },
     {
@@ -348,12 +332,6 @@
               "name": "known_in_crm",
               "value": "={{ $json.email ? 'yes' : 'no' }}",
               "type": "string"
-            },
-            {
-              "id": "t-status",
-              "name": "status",
-              "value": "new",
-              "type": "string"
             }
           ]
         },
@@ -465,29 +443,6 @@
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "HTML"
-        },
-        "replyMarkup": "inlineKeyboard",
-        "inlineKeyboard": {
-          "rows": [
-            {
-              "row": {
-                "buttons": [
-                  {
-                    "text": "✅ Keep",
-                    "additionalFields": {
-                      "callback_data": "=addcrm:{{ $json.email }}"
-                    }
-                  },
-                  {
-                    "text": "🗑 Dismiss",
-                    "additionalFields": {
-                      "callback_data": "=dismiss:{{ $json.email }}"
-                    }
-                  }
-                ]
-              }
-            }
-          ]
         }
       },
       "id": "a1b2c3d4-000a-400a-800a-00000000000a",
@@ -506,103 +461,6 @@
       },
       "notes": "Set your chat ID here after import.",
       "notesInFlow": false
-    },
-    {
-      "parameters": {
-        "updates": [
-          "callback_query"
-        ],
-        "additionalFields": {}
-      },
-      "id": "a1b2c3d4-000b-400b-800b-00000000000b",
-      "name": "Telegram Trigger",
-      "type": "n8n-nodes-base.telegramTrigger",
-      "typeVersion": 1.1,
-      "position": [
-        120,
-        1100
-      ],
-      "webhookId": "signup-intake-callback",
-      "credentials": {
-        "telegramApi": {
-          "id": "CREDENTIAL_ID_TELEGRAM",
-          "name": "Telegram Bot"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "jsCode": "// Parse the inline-button tap: callback_data is \"action:email\".\nconst cq = $json.callback_query || {};\nconst raw = (cq.data || '').toString();\nconst idx = raw.indexOf(':');\nconst action = idx === -1 ? raw : raw.slice(0, idx);\nconst email = idx === -1 ? '' : raw.slice(idx + 1);\nreturn [{\n  json: {\n    action,\n    email: email.trim().toLowerCase(),\n    message_id: cq.message && cq.message.message_id,\n    chat_id: cq.message && cq.message.chat && cq.message.chat.id,\n    original_text: (cq.message && cq.message.text) || ''\n  }\n}];"
-      },
-      "id": "a1b2c3d4-000c-400c-800c-00000000000c",
-      "name": "Parse Callback",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        360,
-        1100
-      ]
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.action }}",
-                    "rightValue": "addcrm",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "addcrm"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.action }}",
-                    "rightValue": "dismiss",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "dismiss"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "a1b2c3d4-000d-400d-800d-00000000000d",
-      "name": "Route Button Tap",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3,
-      "position": [
-        580,
-        1100
-      ]
     },
     {
       "parameters": {
@@ -650,232 +508,6 @@
         "googleSheetsOAuth2Api": {
           "id": "CREDENTIAL_ID_GOOGLE_DRIVE",
           "name": "Google Sheets OAuth"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "YOUR_RECORDS_STORE_WORKFLOW_ID",
-          "mode": "list",
-          "cachedResultUrl": "/workflow/YOUR_RECORDS_STORE_WORKFLOW_ID",
-          "cachedResultName": "Records Store (Google Sheets)"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "op": "keep",
-            "table": "signups",
-            "key": "email",
-            "row": "={{ { email: $('Parse Callback').item.json.email, status: 'promoted' } }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "op",
-              "displayName": "op",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "table",
-              "displayName": "table",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "key",
-              "displayName": "key",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "row",
-              "displayName": "row",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "object"
-            },
-            {
-              "id": "since",
-              "displayName": "since",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "before",
-              "displayName": "before",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
-      },
-      "name": "Mark Promoted",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "id": "a1b2c3d4-0020-4020-8020-000000000020",
-      "position": [
-        840,
-        980
-      ],
-      "notes": "op: keep\ntable: signups\nkey: email\nrow: ={{ { email: $('Parse Callback').item.json.email, status: 'promoted' } }}",
-      "notesInFlow": false
-    },
-    {
-      "parameters": {
-        "operation": "editMessageText",
-        "chatId": "={{ $('Parse Callback').item.json.chat_id }}",
-        "messageId": "={{ $('Parse Callback').item.json.message_id }}",
-        "text": "={{ $('Parse Callback').item.json.original_text }}\n\n✅ ADDED TO CRM",
-        "additionalFields": {}
-      },
-      "id": "a1b2c3d4-0021-4021-8021-000000000021",
-      "name": "Confirm Added",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        1060,
-        980
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "CREDENTIAL_ID_TELEGRAM",
-          "name": "Telegram Bot"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "YOUR_RECORDS_STORE_WORKFLOW_ID",
-          "mode": "list",
-          "cachedResultUrl": "/workflow/YOUR_RECORDS_STORE_WORKFLOW_ID",
-          "cachedResultName": "Records Store (Google Sheets)"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "op": "keep",
-            "table": "signups",
-            "key": "email",
-            "row": "={{ { email: $('Parse Callback').item.json.email, status: 'dismissed' } }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "op",
-              "displayName": "op",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "table",
-              "displayName": "table",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "key",
-              "displayName": "key",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "row",
-              "displayName": "row",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "object"
-            },
-            {
-              "id": "since",
-              "displayName": "since",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            },
-            {
-              "id": "before",
-              "displayName": "before",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string"
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
-      },
-      "name": "Mark Dismissed",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
-      "id": "a1b2c3d4-0022-4022-8022-000000000022",
-      "position": [
-        840,
-        1240
-      ],
-      "notes": "op: keep\ntable: signups\nkey: email\nrow: ={{ { email: $('Parse Callback').item.json.email, status: 'dismissed' } }}",
-      "notesInFlow": false
-    },
-    {
-      "parameters": {
-        "operation": "editMessageText",
-        "chatId": "={{ $('Parse Callback').item.json.chat_id }}",
-        "messageId": "={{ $('Parse Callback').item.json.message_id }}",
-        "text": "={{ $('Parse Callback').item.json.original_text }}\n\n🗑 DISMISSED",
-        "additionalFields": {}
-      },
-      "id": "a1b2c3d4-0023-4023-8023-000000000023",
-      "name": "Confirm Dismissed",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        1060,
-        1240
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "CREDENTIAL_ID_TELEGRAM",
-          "name": "Telegram Bot"
         }
       }
     },
@@ -1032,68 +664,6 @@
           },
           {
             "node": "Render Email",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Telegram Trigger": {
-      "main": [
-        [
-          {
-            "node": "Parse Callback",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Parse Callback": {
-      "main": [
-        [
-          {
-            "node": "Route Button Tap",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Route Button Tap": {
-      "main": [
-        [
-          {
-            "node": "Mark Promoted",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Mark Dismissed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Mark Promoted": {
-      "main": [
-        [
-          {
-            "node": "Confirm Added",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Mark Dismissed": {
-      "main": [
-        [
-          {
-            "node": "Confirm Dismissed",
             "type": "main",
             "index": 0
           }
