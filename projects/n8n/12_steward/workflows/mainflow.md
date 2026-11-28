@@ -14,7 +14,7 @@ menu-handler.json            Always-on hub with config-driven routing + conversa
      -> learning-notes       Notion AI summary (via registry)
      -> deal-finder          Shopping advisor + price tracker (via registry)
   -> price-checker          Batch price checking engine (called by daily-briefing + deal-finder)
-     -> Groq Reasoning       Coding, analysis, creative tasks
+     -> Reasoning            Coding, analysis, creative tasks
      -> Brave Search         Factual lookups
      -> Perplexity           Research and comparisons
 ```
@@ -48,25 +48,24 @@ Manual Trigger ---------/
 
 ## menu-handler.json
 
-Config-driven hub-and-spoke with conversation-aware AI routing (20 nodes + 4 sticky notes). Three architectural layers:
+Config-driven hub-and-spoke with conversation-aware AI routing (27 nodes + 4 sticky notes). Three architectural layers:
 
 1. **Agent Registry** (Config node) — single source of truth for available agents and their workflow IDs
 2. **Deterministic routing** — buttons and /commands match registry keys, dispatch via dynamic Execute Workflow
 3. **AI routing** — free text goes through a conversation-aware LLM classifier that routes to both agents and LLM backends
 
 ```
-Telegram Trigger (callback_query + message)
-  --> Whitelist
+Telegram Trigger (callback_query + message; owner only)
     --> Config (agent registry) --> Normalize --> Route (3-way switch)
 Chat Trigger -----/                              |          |            |
 Execute Workflow --/                          [help]    [agent]      [chat]
 Trigger                                          |          |            |
-  (subworkflow calls,                            v          v            v
-   bypass Whitelist)                        Build Help  Run Skill    AI Classifier (+ Router Memory)
+  (subworkflow calls)                            v          v            v
+                                            Build Help  Run Skill    Load History > AI Classifier
                                                 |       (dynamic)        |
                                                 |          |        LLM Route (4-way)
                                                 |          |       /    |     |     \
-                                                |          |  agent  groq  brave  perplexity
+                                                |          |  agent  reason brave perplexity
                                                 |          |    |     |     |      |
                                                 |          |    v     +-----+------+
                                                 |          | Resolve Agent        |
@@ -84,7 +83,7 @@ Trigger                                          |          |            |
                                                 |    Format Skill Response
                                                 |          |
                                                 v          v
-                                              Send Reply
+                                         Split Reply → Send Reply
 ```
 
 ### Config Node — Agent Registry
@@ -130,7 +129,7 @@ The Normalize code node reads `knownActions` from the Config registry (only `rea
 |--------|-----------|-------------|
 | 0 "help" | `action` == "help" | Build Help |
 | 1 "agent" | `action` != "chat" and != "help" | Run Skill (dynamic Execute Workflow) |
-| 2 "chat" | `action` == "chat" | AI Classifier |
+| 2 "chat" | `action` == "chat" | Load History → Format History → AI Classifier |
 | fallback | safety net | Extra output (unconnected) |
 
 ### AI Classifier — Conversation-Aware Unified Router
@@ -139,20 +138,23 @@ The AI Classifier is a `chainLlm` node with three sub-nodes:
 
 | Sub-node | Type | Purpose |
 |----------|------|---------|
-| Groq Classifier LLM | lmChatGroq | LLM powering the classification |
+| Classifier LLM | lmChatOpenRouter | LLM powering the classification |
 | Classifier Output Parser | outputParserStructured | Enforces `{route_type, query, reasoning}` schema |
-| Router Memory | memoryPostgresChat | Postgres-backed conversation memory, keyed by chatId |
+| Load History | memoryManager | Loads the chat history from Router Memory |
+| Format History | set | The last 5 exchanges as text; the classifier and the reasoning chain both read it |
+| Router Memory | memoryPostgresChat | Postgres chat history (n8n `n8n_chat_histories`), keyed by chatId |
+| Save Turn | memoryManager | Records each LLM-backend turn (user text + reply, first 600 chars) into Router Memory |
 
-The classifier prompt dynamically lists all agents from the Config registry plus the 3 LLM backends. It routes free text to the most appropriate handler — including subworkflows. For example, "check my expenses" routes to the expense agent without needing `/expenses`.
+The classifier prompt dynamically lists all agents from the Config registry, each with its `subCommands`, plus the 3 LLM backends. For an agent with commands, `query` is the one command the message asks for ("find me a cheap backup battery under 100" becomes `add backup-battery 100 cheap`), and Resolve Agent hands `query` to the agent as its text. It routes free text to the most appropriate handler — including subworkflows. For example, "check my expenses" routes to the expense agent without needing `/expenses`.
 
-**Conversation memory** enables follow-up routing: asking "What is NVIDIA?" then "What about their competitors?" correctly maintains context across messages.
+**Conversation memory**: the classifier is a Basic LLM Chain, which takes no memory input, so Load History and Save Turn carry the history. The classifier restates `query` to stand alone ("What about their competitors?" after "What is NVIDIA?" becomes "NVIDIA's competitors"), so every backend gets the context. Agent replies are not recorded.
 
 ### Classifier Output Schema
 
 ```json
 {
-  "route_type": "expenses|learning|deals|groq_reasoning|brave_search|perplexity",
-  "query": "the original user query",
+  "route_type": "expenses|learning|deals|board|reasoning|brave_search|perplexity",
+  "query": "the message restated to stand alone, or the agent command it asks for",
   "reasoning": "why this route was chosen"
 }
 ```
@@ -161,7 +163,7 @@ The classifier prompt dynamically lists all agents from the Config registry plus
 
 | Output | route_type | Destination |
 |--------|------------|-------------|
-| 0 "groq" | `groq_reasoning` | Groq Reasoning chain |
+| 0 "reasoning" | `reasoning` | Reasoning chain |
 | 1 "brave" | `brave_search` | Brave Search API |
 | 2 "perplexity" | `perplexity` | Perplexity Research |
 | fallback | any agent key | Resolve Agent → Agent Available? → Run Skill (AI) |
@@ -172,29 +174,30 @@ The fallback catches agent route_types and passes them through **Resolve Agent**
 
 | Node | Type | Purpose |
 |------|------|---------|
-| Telegram Trigger | telegramTrigger | Listens for `callback_query` and `message` events |
-| Chat Trigger | chatTrigger | MCP-compatible entry point; bypasses Whitelist |
-| Execute Workflow Trigger | executeWorkflowTrigger | Subworkflow entry point; accepts {text, chatId} from parent workflows; bypasses Whitelist |
-| Whitelist | if (disabled) | Checks sender ID against allowed chat IDs. Currently disabled — no validation occurs |
+| Telegram Trigger | telegramTrigger | Listens for `callback_query` and `message` events from the owner only (Restrict to User IDs = `YOUR_CHAT_ID_1`; typeVersion 1.4+ checks button taps too) |
+| Chat Trigger | chatTrigger | MCP-compatible entry point; not public, so only the n8n editor reaches it |
+| Execute Workflow Trigger | executeWorkflowTrigger | Subworkflow entry point; accepts {text, chatId} from parent workflows |
 | Config | code | Agent registry: maps action names to workflow IDs and descriptions |
 | Normalize | code | Extracts `{ action, chatId, text, workflowId, agents }` using registry |
 | Route | switch | 3 outputs: help (built-in), agent (known action), or chat (AI classifier) |
 | Run Skill | executeWorkflow | Dynamic dispatch — reads workflowId from Normalize output. `onError: continueOnFail` — errors flow to Format Skill Response instead of crashing |
 | Build Help | code | Generates dynamic help message from the agents registry, including `subCommands` per agent |
 | Format Skill Response | code | Guards subworkflow returns — forwards response to Send Reply only if present. Detects `continueOnFail` error payloads and replies with "temporarily unavailable" |
-| AI Classifier | chainLlm | Conversation-aware LLM router with memory, output parser |
-| Groq Classifier LLM | lmChatGroq | LLM powering the classifier |
+| AI Classifier | chainLlm | LLM router over the conversation so far (Load History), output parser |
+| Classifier LLM | lmChatOpenRouter | LLM powering the classifier |
 | Classifier Output Parser | outputParserStructured | Enforces `{route_type, query, reasoning}` |
+| Load History / Save Turn | memoryManager | Read and write the chat history on Router Memory |
 | Router Memory | memoryPostgresChat | Conversation context across messages, keyed by chatId |
-| LLM Route | switch | 4-way: groq, brave, perplexity, or agent (fallback) |
-| Resolve Agent | code | Looks up workflowId from Config registry; returns graceful "not available" message when agent is not ready |
+| LLM Route | switch | 4-way: reasoning, brave, perplexity, or agent (fallback) |
+| Resolve Agent | code | Looks up workflowId from Config registry and passes the classifier's `query` as the agent's text; returns graceful "not available" message when agent is not ready |
 | Agent Available? | if | Routes to Run Skill (AI) when workflowId is present; routes to Format Response when not |
 | Run Skill (AI) | executeWorkflow | Dynamic dispatch — reads workflowId from Resolve Agent. `onError: continueOnFail` — errors flow to Format Skill Response instead of crashing |
-| Groq Reasoning | chainLlm | Reasoning, coding, creative tasks |
-| Groq Reasoning LLM | lmChatGroq | Reasoning-capable LLM |
+| Reasoning | chainLlm | Reasoning, coding, creative tasks; reads Format History; asked for a short plain-text chat reply |
+| Reasoning LLM | lmChatOpenRouter | Reasoning-capable LLM |
 | Brave Search | httpRequest | Brave Search API (via HTTP Request) |
 | Perplexity Research | perplexity | Research and comparison queries (currently disabled) |
 | Format Response | code | Normalizes all LLM route outputs into `{ response, chatId }` |
+| Split Reply | code | Every reply passes here: one over Telegram's 4096-character limit goes out in parts |
 | Send Reply | telegram | Sends the formatted response to chat |
 
 ### How to Add a New Agent
@@ -215,7 +218,7 @@ Everything else adapts automatically -- the `/help` command auto-updates from th
 | Service | n8n Credential Type | Setup |
 |---------|-------------------|-------|
 | Telegram | Built-in Telegram API (`CREDENTIAL_ID_TELEGRAM`) | Bot token from @BotFather |
-| Groq (classifier + reasoning) | Built-in Groq API (`CREDENTIAL_ID_GROQ`) | API key from [console.groq.com](https://console.groq.com) |
+| OpenRouter (classifier + reasoning) | Built-in OpenRouter API (`CREDENTIAL_ID_OPENROUTER`) | API key from [openrouter.ai/keys](https://openrouter.ai/keys) |
 | Perplexity | Built-in Perplexity API (`CREDENTIAL_ID_PERPLEXITY`) | API key from [perplexity.ai](https://perplexity.ai) |
 | Brave Search | **Header Auth** (`CREDENTIAL_ID_BRAVE_SEARCH`) | Name: `X-Subscription-Token`, Value: API key from [brave.com/search/api](https://brave.com/search/api/) |
 | Postgres | Built-in Postgres (`CREDENTIAL_ID_POSTGRES`) | Connection for Router Memory table |
@@ -223,7 +226,7 @@ Everything else adapts automatically -- the `/help` command auto-updates from th
 ### Post-Import Setup
 
 1. Update Config node workflowId values to match your n8n instance
-2. Set Groq, Perplexity, Telegram, and Postgres credential IDs
+2. Set OpenRouter, Perplexity, Telegram, and Postgres credential IDs
 3. Create a **Header Auth** credential for Brave Search (Name: `X-Subscription-Token`, Value: API key)
 4. Verify Postgres is accessible (same instance used by learning-notes)
 
@@ -246,7 +249,6 @@ Execute Workflow Trigger --> Config --> Search Notion --> Get Page Blocks --> Ex
 | Get Page Blocks | notion (block/getAll) | Fetches block content from found page |
 | Extract Text | code (Python) | Pulls text content from blocks |
 | AI Summary | agent | Gemini Flash + structured output (`{think, summary}`) |
-| Postgres Chat Memory | memoryPostgresChat | Context persistence across runs |
 | Send to Telegram | telegram | Delivers the summary |
 
 ### Credentials

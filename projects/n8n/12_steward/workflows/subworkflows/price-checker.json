@@ -1,7 +1,9 @@
 {
   "nodes": [
     {
-      "parameters": {},
+      "parameters": {
+        "inputSource": "passthrough"
+      },
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [-600, 300],
@@ -10,7 +12,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json || {};\nreturn [{ json: {\n  sheetId: input.sheetId || 'YOUR_GOOGLE_SHEET_ID', // Steward_Deals\n  trackingSheetName: input.trackingSheetName || 'Tracked Prices',\n  historySheetName: input.historySheetName || 'Price History',\n  currency: input.currency || 'CHF'\n} }];"
+        "jsCode": "const input = $input.first().json || {};\nreturn [{ json: {\n  sheetId: input.sheetId || 'YOUR_STEWARD_DEALS_SHEET_ID',\n  trackingSheetName: input.trackingSheetName || 'Tracked Prices',\n  historySheetName: input.historySheetName || 'Price History',\n  currency: input.currency || 'CHF'\n} }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -157,7 +159,15 @@
             "product_name": "={{ $json.product_name }}",
             "price": "={{ $json.new_price }}",
             "currency": "={{ $json.currency }}"
-          }
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "date", "displayName": "date", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "url", "displayName": "url", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "product_name", "displayName": "product_name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "price", "displayName": "price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "currency", "displayName": "currency", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
         },
         "options": {}
       },
@@ -203,24 +213,27 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
+            "url": "={{ $json.url }}",
             "current_price": "={{ $json.current_price }}",
             "previous_price": "={{ $json.previous_price }}",
             "lowest_price": "={{ $json.lowest_price }}",
             "highest_price": "={{ $json.highest_price }}",
             "last_checked": "={{ $json.last_checked }}"
-          }
+          },
+          "matchingColumns": [
+            "url"
+          ],
+          "schema": [
+            { "id": "url", "displayName": "url", "required": false, "defaultMatch": true, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "current_price", "displayName": "current_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "previous_price", "displayName": "previous_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "lowest_price", "displayName": "lowest_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "highest_price", "displayName": "highest_price", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "last_checked", "displayName": "last_checked", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
         },
         "options": {
-          "cellFormat": "USER_ENTERED",
-          "handlingExtraData": "ignoreIt"
-        },
-        "filtersUI": {
-          "values": [
-            {
-              "lookupColumn": "url",
-              "lookupValue": "={{ $json.url }}"
-            }
-          ]
+          "cellFormat": "USER_ENTERED"
         }
       },
       "type": "n8n-nodes-base.googleSheets",
@@ -420,6 +433,10 @@
     }
   },
   "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
+  },
   "meta": {
     "instanceId": "YOUR_INSTANCE_ID"
   }

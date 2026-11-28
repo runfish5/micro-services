@@ -1,7 +1,9 @@
 {
   "nodes": [
     {
-      "parameters": {},
+      "parameters": {
+        "inputSource": "passthrough"
+      },
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
@@ -302,6 +304,10 @@
     }
   },
   "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
+  },
   "meta": {
     "instanceId": "YOUR_INSTANCE_ID"
   }

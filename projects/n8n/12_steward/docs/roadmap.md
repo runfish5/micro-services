@@ -23,10 +23,6 @@
 
 
 
-### C3. Whitelist node — intentionally deactivated
-
-The Whitelist node in menu-handler exists but is disabled. This is the desired state: the Telegram bot token serves as the auth layer, and the node stays as scaffolding for future multi-user support. No action needed.
-
 ---
 
 ## Design Principles
@@ -45,6 +41,11 @@ Subworkflows (deal-finder, learning-notes) send their own Telegram messages. The
 Both Execute Workflow nodes have `onError: continueOnFail`. Format Skill Response detects error payloads and replies "temporarily unavailable". This prevents error handler cascades.
 
 **Rule**: Every Execute Workflow node calling a subworkflow should have `continueOnFail` and connect to a guard node.
+
+### 4. Only the owner reaches the bot
+The bot token authenticates n8n to Telegram, not the sender to the bot: anyone who finds the bot's
+name can message it. The Telegram Trigger's Restrict to User IDs (`YOUR_CHAT_ID_1`, typeVersion 1.4+
+so button taps are checked too) is the only gate; anyone else's message or tap starts no execution.
 
 ---
 
@@ -109,9 +110,8 @@ Simple implementation: Sheets-based store with columns (chatId, text, due_date, 
 
 ### F10. Multi-user support
 
-The whitelist node already exists as scaffolding. Enable it and isolate per-user state:
+Add each user's Telegram id to the trigger's Restrict to User IDs (comma-separated) and isolate per-user state:
 
-- Whitelist with real chat IDs
 - Per-user tracked items (add `chatId` column to Tracked Prices / Requirements tabs, or per-user sheets)
 - Conversation memory is already chatId-keyed (Postgres) — no changes needed
 - price-checker needs to filter by user

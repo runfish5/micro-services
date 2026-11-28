@@ -8,7 +8,8 @@
     "wf:to-ts": "node scripts/n8n-sdk.js to-ts",
     "wf:from-ts": "node scripts/n8n-sdk.js from-ts",
     "wf:template-check": "node scripts/n8n-template.js check",
-    "wf:template-rename": "node scripts/n8n-template.js rename"
+    "wf:template-rename": "node scripts/n8n-template.js rename",
+    "wf:parity": "node scripts/n8n-parity.js"
   },
   "engines": {
     "node": ">=18"

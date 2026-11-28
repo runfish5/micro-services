@@ -15,7 +15,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Merge defaults with any values passed from calling workflow\nconst input = $input.first().json || {};\nconst defaults = {\n  sheetId: 'YOUR_GOOGLE_SHEET_ID', // Steward_Deals gdrive Sheet\n  sheetName: 'Requirements',\n  trackingSheetName: 'Tracked Prices',\n  historySheetName: 'Price History',\n  region: 'Switzerland',\n  retailers: 'Digitec, Galaxus, Toppreise, IKEA, Interdiscount, MediaMarkt, Brack, Microspot',\n  currency: 'CHF'\n};\n\n// Input values override defaults\nreturn [{ json: { ...defaults, ...input } }];"
+        "jsCode": "// Merge defaults with any values passed from calling workflow\nconst input = $input.first().json || {};\nconst defaults = {\n  sheetId: 'YOUR_STEWARD_DEALS_SHEET_ID', // Steward_Deals gdrive Sheet\n  sheetName: 'Requirements',\n  trackingSheetName: 'Tracked Prices',\n  historySheetName: 'Price History',\n  region: 'Switzerland',\n  retailers: 'Digitec, Galaxus, Toppreise, IKEA, Interdiscount, MediaMarkt, Brack, Microspot',\n  currency: 'CHF'\n};\n\n// Input values override defaults\nreturn [{ json: { ...defaults, ...input } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -427,7 +427,7 @@
         "messages": {
           "message": [
             {
-              "content": "=You are a shopping advisor for {{ $('Config').first().json.region }}. Find the current best value option for:\n\nCategory: {{ $json.category }}\nRequirements: {{ $json.constraints }}\nBudget: {{ $json.max_price }}\nPriority: {{ $json.priority }}\n\nSearch retailers in {{ $('Config').first().json.region }} ({{ $('Config').first().json.retailers }}, etc.) and recommend 2-3 options with:\n- Product name and model\n- Current price in {{ $('Config').first().json.currency }}\n- Where to buy (retailer name)\n- Why it's a good value\n\nFocus on products actually available in {{ $('Config').first().json.region }}. Be concise but include specific prices and retailers."
+              "content": "=You are a shopping advisor for {{ $('Config').first().json.region }}. Find the current best value option for:\n\nCategory: {{ $json.category }}\nRequirements: {{ $json.constraints }}\nBudget: {{ $json.max_price || 'None' }}\nPriority: {{ $json.priority }}\n\nSearch retailers in {{ $('Config').first().json.region }} ({{ $('Config').first().json.retailers }}, etc.) and recommend 2-3 options with:\n- Product name and model\n- Current price in {{ $('Config').first().json.currency }}\n- Where to buy (retailer name)\n- Why it's a good value\n\nFocus on products actually available in {{ $('Config').first().json.region }}. Be concise but include specific prices and retailers. The answer is read in a Telegram chat, which shows no markdown: write plain text, one short paragraph per option, no tables, headings or bold."
             }
           ]
         },
@@ -453,7 +453,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Format Perplexity response with category header\nconst requirement = $('Loop Requirements').first().json;\nconst perplexityResponse = $input.first().json;\n\nconst content = perplexityResponse.choices?.[0]?.message?.content || 'No recommendations found.';\n\nconst emoji = {\n  'phone': '📱',\n  'desk': '🪑',\n  'laptop': '💻',\n  'kitchen': '🍳',\n  'audio': '🎧',\n  'camera': '📷',\n  'tv': '📺',\n  'appliance': '🏠'\n};\n\nconst icon = emoji[requirement.category.toLowerCase()] || '🛒';\n\nreturn [{\n  json: {\n    category: requirement.category,\n    formatted: `${icon} ${requirement.category.toUpperCase()} (Budget: ${requirement.max_price})\\n\\n${content}`,\n    recommendations: content,\n    last_researched: new Date().toISOString().split('T')[0]\n  }\n}];"
+        "jsCode": "// Format Perplexity response with category header\nconst requirement = $('Loop Requirements').first().json;\nconst perplexityResponse = $input.first().json;\n\nconst content = perplexityResponse.choices?.[0]?.message?.content || 'No recommendations found.';\n\nconst emoji = {\n  'phone': '📱',\n  'desk': '🪑',\n  'laptop': '💻',\n  'kitchen': '🍳',\n  'audio': '🎧',\n  'camera': '📷',\n  'tv': '📺',\n  'appliance': '🏠'\n};\n\nconst icon = emoji[requirement.category.toLowerCase()] || '🛒';\n\nreturn [{\n  json: {\n    category: requirement.category,\n    formatted: `${icon} ${requirement.category.toUpperCase()}${requirement.max_price ? ` (Budget: ${requirement.max_price})` : ''}\\n\\n${content}`,\n    recommendations: content,\n    last_researched: new Date().toISOString().split('T')[0]\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -732,8 +732,9 @@
           "value": "={{ $('Config').first().json.trackingSheetName }}",
           "mode": "name"
         },
-        "deleteType": "specificRows",
-        "rowsToDelete": "={{ $json.rowIndex }}"
+        "toDelete": "rows",
+        "startIndex": "={{ $json.rowIndex }}",
+        "numberToDelete": 1
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
@@ -873,7 +874,7 @@
     },
     {
       "parameters": {
-        "content": "**Setup required**\nThe sheetId default points to the developer's Google Sheet.\nReplace it with your own sheet ID in the Config node.\nchatId is passed by the caller (menu-handler).\nSee setup-guide.md for full post-import checklist.",
+        "content": "**Setup required**\nIn the Config node, set sheetId to your Steward_Deals sheet ID.\nchatId is passed by the caller (menu-handler).\nSee setup-guide.md for full post-import checklist.",
         "height": 140,
         "width": 340,
         "color": 3
@@ -1019,8 +1020,9 @@
           "value": "={{ $('Config').first().json.sheetName }}",
           "mode": "name"
         },
-        "deleteType": "specificRows",
-        "rowsToDelete": "={{ $json.rowIndex }}"
+        "toDelete": "rows",
+        "startIndex": "={{ $json.rowIndex }}",
+        "numberToDelete": 1
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
@@ -1053,20 +1055,19 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
+            "category": "={{ $json.category }}",
             "status": "={{ $json.operation === 'pause' ? 'paused' : 'active' }}"
-          }
+          },
+          "matchingColumns": [
+            "category"
+          ],
+          "schema": [
+            { "id": "category", "displayName": "category", "required": false, "defaultMatch": true, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
         },
         "options": {
-          "cellFormat": "USER_ENTERED",
-          "handlingExtraData": "ignoreIt"
-        },
-        "filtersUI": {
-          "values": [
-            {
-              "lookupColumn": "category",
-              "lookupValue": "={{ $json.category }}"
-            }
-          ]
+          "cellFormat": "USER_ENTERED"
         }
       },
       "type": "n8n-nodes-base.googleSheets",
@@ -1112,7 +1113,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const command = $('Parse Command').first().json;\nreturn [{\n  json: {\n    chatId: command.chatId,\n    response: `✅ Added \"${command.category}\" to watchlist\\n\\nBudget: ${command.maxPrice || 'not specified'}\\nConstraints: ${command.constraints || 'none'}\\n\\nUse /deals to get recommendations.`\n  }\n}];"
+        "jsCode": "const command = $('Parse Command').first().json;\nreturn [{\n  json: {\n    chatId: command.chatId,\n    response: `✅ Added \"${command.category}\" to watchlist\\n\\nBudget: ${command.maxPrice || 'None'}\\nConstraints: ${command.constraints || 'none'}`\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1798,6 +1799,11 @@
             "node": "Send Reply",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Load Requirements",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -2107,6 +2113,10 @@
     }
   },
   "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
+  },
   "meta": {
     "instanceId": "YOUR_INSTANCE_ID",
     "templateCredsSetupCompleted": true

@@ -20,10 +20,12 @@
         "updates": [
           "message"
         ],
-        "additionalFields": {}
+        "additionalFields": {
+          "userIds": "YOUR_CHAT_ID_1"
+        }
       },
       "type": "n8n-nodes-base.telegramTrigger",
-      "typeVersion": 1.2,
+      "typeVersion": 1.5,
       "position": [
         -100,
         200
@@ -37,39 +39,6 @@
           "name": "n8n_house_bot"
         }
       }
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "whitelist-check-condition",
-              "leftValue": "={{ ['YOUR_CHAT_ID_1', 'YOUR_CHAT_ID_2'].includes(String($json.message.chat.id)) }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        120,
-        200
-      ],
-      "id": "whitelist-check-node",
-      "name": "Whitelist Check"
     },
     {
       "parameters": {
@@ -625,23 +594,11 @@
       "main": [
         [
           {
-            "node": "Whitelist Check",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Whitelist Check": {
-      "main": [
-        [
-          {
             "node": "Parse Command",
             "type": "main",
             "index": 0
           }
-        ],
-        []
+        ]
       ]
     },
     "Parse Command": {

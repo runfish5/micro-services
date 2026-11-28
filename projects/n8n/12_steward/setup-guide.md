@@ -62,7 +62,7 @@ All committed JSON files use `CREDENTIAL_ID_*` placeholders. After importing, n8
 | Credential | Used by | Placeholder |
 |---|---|---|
 | Telegram Bot | menu-handler, Send Reply, deal-finder, learning-notes | `CREDENTIAL_ID_TELEGRAM` |
-| Groq API | Classifier LLM, Reasoning LLM | `CREDENTIAL_ID_GROQ` |
+| OpenRouter API | Classifier LLM, Reasoning LLM | `CREDENTIAL_ID_OPENROUTER` |
 | Postgres | Router Memory, learning-notes memory | `CREDENTIAL_ID_POSTGRES` |
 | Brave Search (Header Auth) | Brave Search HTTP Request | `CREDENTIAL_ID_BRAVE_SEARCH` |
 | Perplexity | Perplexity Research, deal-finder | `CREDENTIAL_ID_PERPLEXITY` |

@@ -10,14 +10,8 @@ Workflow monitoring and incident management via Telegram for the home lab automa
 ## Architecture
 
 ```
-Telegram Trigger
+Telegram Trigger (owner only: anyone else starts no execution)
       │
-      ▼
-┌─────────────┐
-│ Whitelist   │──(unauthorized)──> [drop/ignore]
-│ Check       │
-└─────────────┘
-      │ (authorized)
       ▼
 ┌─────────────┐
 │ Parse       │  Extract command + args from /command text
@@ -54,8 +48,7 @@ Telegram Trigger
 
 | Node | Type | Purpose |
 |------|------|---------|
-| Telegram Trigger | telegramTrigger | Receives messages, credential: `n8n_house_bot` |
-| Whitelist Check | IF | Validates chat ID against `['YOUR_CHAT_ID_1', 'YOUR_CHAT_ID_2']` |
+| Telegram Trigger | telegramTrigger | Receives messages from the owner only (Restrict to User IDs = `YOUR_CHAT_ID_1`), credential: `n8n_house_bot` |
 
 ### Command Parsing (Nodes 3-4)
 
@@ -213,8 +206,8 @@ Telegram has a 4096 character message limit. Messages over 4000 characters are a
 
 ## Security
 
-- **Whitelist-based**: Only chat IDs in the whitelist array are processed
-- **Silent rejection**: Unauthorized messages are dropped without response
+- **Owner only**: the trigger's Restrict to User IDs drops anyone else's message before an execution starts, without a reply
+- **One trigger per bot**: Telegram delivers a bot's updates to one webhook, and `n8n_house_bot` is menu-handler's; deploying this beside it takes that webhook away
 - **No command injection**: Command parsing uses regex, args are passed as strings to API
 
 ## Extending Commands

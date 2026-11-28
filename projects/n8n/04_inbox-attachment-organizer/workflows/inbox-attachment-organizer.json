@@ -21,17 +21,17 @@
         "operation": "appendOrUpdate",
         "documentId": {
           "__rl": true,
-          "value": "GOOGLE_SHEET_ID_BILLING_LEDGER",
+          "value": "YOUR_BILLING_LEDGER_SPREADSHEET_ID",
           "mode": "list",
           "cachedResultName": "Billing_Ledger",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/GOOGLE_SHEET_ID_BILLING_LEDGER/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_BILLING_LEDGER_SPREADSHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": "gid=0",
           "mode": "list",
           "cachedResultName": "Sheet1",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/GOOGLE_SHEET_ID_BILLING_LEDGER/edit#gid=0"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_BILLING_LEDGER_SPREADSHEET_ID/edit#gid=0"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -433,7 +433,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "target_path": "={{ $json['folder-path'] }}",
-            "root_folder_id": "GDRIVE_ROOT_FOLDER_ID",
+            "root_folder_id": "YOUR_ROOT_FOLDER_ID",
             "root_path": "/Accounting"
           },
           "matchingColumns": [],
@@ -504,7 +504,7 @@
       "id": "f47b7579-6cdc-47c7-83c3-69643855c151",
       "name": "Find or Create Drive Folder",
       "notesInFlow": false,
-      "notes": "Calls gdrive-recursion. Inputs:\ntarget_path: ={{ $json['folder-path'] }}\nroot_folder_id: GDRIVE_ROOT_FOLDER_ID\nroot_path: /Accounting\n\nTo debug, set target_path to \"/Accounting/2025/11_November/Expense\"."
+      "notes": "Calls gdrive-recursion. Inputs:\ntarget_path: ={{ $json['folder-path'] }}\nroot_folder_id: YOUR_ROOT_FOLDER_ID\nroot_path: /Accounting\n\nTo debug, set target_path to \"/Accounting/2025/11_November/Expense\"."
     },
     {
       "parameters": {

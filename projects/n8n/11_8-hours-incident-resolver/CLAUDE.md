@@ -44,6 +44,8 @@ POST /api/v1/executions/{execution_id}/retry
 - **Execute Workflow** loses trigger context - the retry would start with empty input
 - The body sends `loadWorkflow: true`: the retry runs the workflow as saved now, so a fix landed since
   the failure applies (a probe on 2026-11-27 retried a failed run after its throw was removed, and it succeeded).
+  The response's `workflowData` is always the failed run's snapshot, so it cannot show which version
+  ran. The first live pass (2026-11-28) retried 23689 as 23799: `success`, archived, row deleted.
 - **The call waits for the run and returns it**, so the response's `status` is the outcome. Never poll
   the new run for success: a workflow with `saveDataSuccessExecution: none` deletes it on success, and
   a GET returns 404. The original run's `retrySuccessId` is the signal that survives, and the poll

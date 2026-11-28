@@ -125,6 +125,16 @@ Most projects have their own `CLAUDE.md`. Read it before working in that project
     `npm run wf:template-rename`.
 - **Workflow JSON edits keep `npm run wf:template-check` clean.** Workflows with legacy stickies
   (blue inputs, orange setup notes) are migrated the next time each one is edited.
+- **Every workflow lives twice, in the repo and live; `npm run wf:parity [id|file]` compares them**
+  (GET only, pairs from `projects/n8n/general-registry.md`). Run it before a live PUT, so the PUT
+  carries no drift it did not mean, and after it, to see the two agree. It also names an unfilled
+  placeholder or a missing `errorWorkflow` on live, and an active live workflow the registry lacks.
+- **Only the owner reaches a workflow; a bot's name or a URL is no secret.** A Telegram Trigger sets
+  Restrict to User IDs to `YOUR_CHAT_ID_1` at typeVersion 1.4+ (older versions skip button taps).
+  A bot has one Telegram Trigger, since Telegram delivers its updates to one webhook: menu-handler's
+  for `n8n_house_bot`; other workflows take its taps from there. A webhook or form takes auth unless
+  its registry row names it `public:`. `wf:parity` flags each break of this. Features reuse one
+  credential per service (one bot, one webhook header auth), so a new user sets each up once.
 
 - **Workflow as code** (`@n8n/workflow-sdk`): `npm run wf:to-ts` / `wf:from-ts` for large
   refactors. The `.ts` is throwaway and never committed; run it only against the committed

@@ -50,7 +50,7 @@ See [workflows/mainflow.md](workflows/mainflow.md#credentials) for the full cred
 
 - Google Calendar OAuth
 - Telegram Bot (n8n_house_bot)
-- Groq API (classifier + reasoning LLM)
+- OpenRouter API (classifier + reasoning LLM)
 - Perplexity API (research queries)
 - Brave Search API (factual lookups — Header Auth credential)
 - Notion API (for learning-notes)

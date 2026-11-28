@@ -79,10 +79,12 @@
         "updates": [
           "message"
         ],
-        "additionalFields": {}
+        "additionalFields": {
+          "userIds": "YOUR_CHAT_ID_1"
+        }
       },
       "type": "n8n-nodes-base.telegramTrigger",
-      "typeVersion": 1.2,
+      "typeVersion": 1.5,
       "position": [
         -320,
         2416
@@ -90,7 +92,7 @@
       "id": "c11933ac-16cb-42ea-b1ee-46b5c8d5c6eb",
       "name": "Receive Invoice Photo",
       "webhookId": "5d8be2e2-4879-42c0-9dfe-233e61dcfd85",
-      "notes": "Chat-ID : YOUR_CHAT_ID_2"
+      "notes": "Only the owner (Restrict to User IDs) can send invoices."
     },
     {
       "parameters": {

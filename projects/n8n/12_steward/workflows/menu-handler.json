@@ -6,10 +6,12 @@
           "callback_query",
           "message"
         ],
-        "additionalFields": {}
+        "additionalFields": {
+          "userIds": "YOUR_CHAT_ID_1"
+        }
       },
       "type": "n8n-nodes-base.telegramTrigger",
-      "typeVersion": 1.1,
+      "typeVersion": 1.5,
       "position": [
         8720,
         3648
@@ -39,7 +41,9 @@
       "webhookId": "d58e7b3f-6c26-4209-a5d2-3b1473741293"
     },
     {
-      "parameters": {},
+      "parameters": {
+        "inputSource": "passthrough"
+      },
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
@@ -48,40 +52,6 @@
       ],
       "id": "ewt00001-0001-0001-0001-000000000001",
       "name": "Execute Workflow Trigger"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "whitelist-check",
-              "leftValue": "={{ String($json.callback_query?.from?.id ?? $json.message?.from?.id ?? '') }}",
-              "rightValue": "^(YOUR_CHAT_ID_1|YOUR_CHAT_ID_2)$",
-              "operator": {
-                "type": "string",
-                "operation": "regex"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        8928,
-        3664
-      ],
-      "id": "21fc2941-9541-40bd-934d-f05ded7688c4",
-      "name": "Whitelist",
-      "disabled": true
     },
     {
       "parameters": {
@@ -231,7 +201,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=You are a routing agent. Analyze the user's input and conversation context, then route to the best handler.\n\nAvailable agents (use for domain-specific tasks):\n{{ Object.entries($json.agents).map(([k,v]) => '- ' + k + ': ' + v.desc + (v.ready ? '' : ' [coming soon — tell user this is not available yet]')).join('\\n') }}\n\nAvailable LLM backends (use for general queries):\n- groq_reasoning: AI reasoning, analysis, creative writing, coding, complex problem solving\n- brave_search: Simple factual lookups, \"what is\", \"who is\", basic search queries\n- perplexity: Research, comparisons, investigations, comprehensive studies\n\nUser Input: {{ $json.text }}\n\nRoute to the most specific handler. Prefer agents over LLM backends when the query clearly matches an agent's domain.",
+        "text": "=You are a routing agent. Read the conversation so far and the user's new message, then route the message to the best handler.\n\nAvailable agents (use for domain-specific tasks):\n{{ Object.entries($('Normalize').first().json.agents).filter(([k,v]) => !v.hidden).map(([k,v]) => '- ' + k + ': ' + v.desc.replace(/\\.?$/, '.') + (v.subCommands ? ' Commands: ' + v.subCommands.join('; ') + '.' : '') + (v.ready ? '' : ' [coming soon — tell user this is not available yet]')).join('\\n') }}\n\nAvailable LLM backends (use for general queries):\n- reasoning: AI reasoning, analysis, creative writing, coding, complex problem solving\n- brave_search: Simple factual lookups, \"what is\", \"who is\", basic search queries\n- perplexity: Research, comparisons, investigations, comprehensive studies\n\nConversation so far (oldest first):\n{{ $('Format History').first().json.history }}\n\nNew message: {{ $('Normalize').first().json.text }}\n\nRoute to the most specific handler. Prefer agents over LLM backends when the message clearly matches an agent's domain. Write `query` so it stands alone: name whatever the message refers to from the conversation. For an agent with commands, `query` is the one command the message asks for, without the slash, filled from the message and the conversation; leave out a value it does not give. \"Find me a cheap backup battery for my desktop, under 100\" to deals is `add backup-battery 100 cheap, for a desktop PC`.",
         "hasOutputParser": true,
         "batching": {}
       },
@@ -249,25 +219,25 @@
         "model": "openai/gpt-oss-120b",
         "options": {}
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
         9760,
         4100
       ],
       "id": "bb5dc33a-944e-437a-878a-bfdf75fd2572",
-      "name": "Groq Classifier LLM",
+      "name": "Classifier LLM",
       "credentials": {
-        "groqApi": {
-          "id": "CREDENTIAL_ID_GROQ",
-          "name": "Groq API"
+        "openRouterApi": {
+          "id": "CREDENTIAL_ID_OPENROUTER",
+          "name": "OpenRouter account"
         }
       }
     },
     {
       "parameters": {
         "schemaType": "manual",
-        "inputSchema": "{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"route_type\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"enum\": [\"expenses\", \"learning\", \"deals\", \"board\", \"groq_reasoning\", \"brave_search\", \"perplexity\"],\n\t\t\t\"description\": \"Which handler should process this request\"\n\t\t},\n\t\t\"query\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"The original user query/input\"\n\t\t},\n\t\t\"reasoning\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Brief explanation of why this route was chosen\"\n\t\t}\n\t},\n\t\"required\": [\"route_type\", \"query\", \"reasoning\"]\n}"
+        "inputSchema": "{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"route_type\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"enum\": [\"expenses\", \"learning\", \"deals\", \"board\", \"reasoning\", \"brave_search\", \"perplexity\"],\n\t\t\t\"description\": \"Which handler should process this request\"\n\t\t},\n\t\t\"query\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"The user's message restated to stand alone, naming whatever it refers to from the conversation; for an agent with commands, the one command it asks for\"\n\t\t},\n\t\t\"reasoning\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Brief explanation of why this route was chosen\"\n\t\t}\n\t},\n\t\"required\": [\"route_type\", \"query\", \"reasoning\"]\n}"
       },
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
@@ -281,8 +251,7 @@
     {
       "parameters": {
         "sessionIdType": "customKey",
-        "sessionKey": "={{ $('Normalize').first().json.chatId }}",
-        "contextWindowLength": 10
+        "sessionKey": "={{ $('Normalize').first().json.chatId }}"
       },
       "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
       "typeVersion": 1.3,
@@ -301,6 +270,67 @@
     },
     {
       "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryManager",
+      "typeVersion": 1.1,
+      "position": [
+        9600,
+        3880
+      ],
+      "id": "mem00002-0002-0002-0002-000000000002",
+      "name": "Load History"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "mem00004-0004-0004-0004-000000000004",
+              "name": "history",
+              "value": "={{ ($json.messages || []).slice(-5).map(m => 'User: ' + (m.human || '') + '\\nAssistant: ' + String(m.ai || '').slice(0, 300)).join('\\n\\n') || '(none)' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        9680,
+        3880
+      ],
+      "id": "mem00005-0005-0005-0005-000000000005",
+      "name": "Format History"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "user",
+              "message": "={{ $('Normalize').first().json.text }}"
+            },
+            {
+              "type": "ai",
+              "message": "={{ String($json.response || '').slice(0, 600) }}"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryManager",
+      "typeVersion": 1.1,
+      "position": [
+        10704,
+        4240
+      ],
+      "id": "mem00003-0003-0003-0003-000000000003",
+      "name": "Save Turn"
+    },
+    {
+      "parameters": {
         "rules": {
           "values": [
             {
@@ -314,7 +344,7 @@
                 "conditions": [
                   {
                     "leftValue": "={{ $json.output.route_type }}",
-                    "rightValue": "groq_reasoning",
+                    "rightValue": "reasoning",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
@@ -324,7 +354,7 @@
                 "combinator": "and"
               },
               "renameOutput": true,
-              "outputKey": "groq"
+              "outputKey": "reasoning"
             },
             {
               "conditions": {
@@ -389,7 +419,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const agents = $('Config').first().json.agents;\nconst routeType = $json.output.route_type;\nconst agent = agents[routeType];\nconst chatId = $('Normalize').first().json.chatId;\nconst text = $('Normalize').first().json.text;\n\nif (!agent || !agent.ready || !agent.workflowId) {\n  return [{ json: {\n    response: `I don't have the ${agent?.label || routeType} capability yet.`,\n    chatId\n  }}];\n}\n\nreturn [{ json: { workflowId: agent.workflowId, chatId, text, action: routeType } }];"
+        "jsCode": "const agents = $('Config').first().json.agents;\nconst routeType = $json.output.route_type;\nconst agent = agents[routeType];\nconst chatId = $('Normalize').first().json.chatId;\n// The classifier's query: the command the message asks for, or the message restated to stand alone.\nconst text = $json.output.query;\n\nif (!agent || !agent.ready || !agent.workflowId) {\n  return [{ json: {\n    response: `I don't have the ${agent?.label || routeType} capability yet.`,\n    chatId\n  }}];\n}\n\nreturn [{ json: { workflowId: agent.workflowId, chatId, text, action: routeType } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -422,7 +452,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "={{ $node['AI Classifier'].json.output.query }}",
+        "text": "=You reply in a Telegram chat. Write plain text: no tables, headings or markdown, none of it renders. Keep it under 150 words unless the user asks for depth. You have no live data, so never state a current price, figure or date as fact.\n\nConversation so far (oldest first):\n{{ $('Format History').first().json.history }}\n\nReply to the user's new message: {{ $node['AI Classifier'].json.output.query }}",
         "batching": {}
       },
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
@@ -432,25 +462,25 @@
         3800
       ],
       "id": "035f3fed-c25a-4a27-977c-700f8545101b",
-      "name": "Groq Reasoning"
+      "name": "Reasoning"
     },
     {
       "parameters": {
         "model": "openai/gpt-oss-120b",
         "options": {}
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
         10240,
         3980
       ],
       "id": "929c9914-1217-4860-b08c-8259cad0e44f",
-      "name": "Groq Reasoning LLM",
+      "name": "Reasoning LLM",
       "credentials": {
-        "groqApi": {
-          "id": "CREDENTIAL_ID_GROQ",
-          "name": "Groq API"
+        "openRouterApi": {
+          "id": "CREDENTIAL_ID_OPENROUTER",
+          "name": "OpenRouter account"
         }
       }
     },
@@ -517,11 +547,12 @@
         4280
       ],
       "id": "daf3c0c5-8ffa-40d5-ab86-9516fe0b10a3",
-      "name": "Perplexity Research"
+      "name": "Perplexity Research",
+      "disabled": true
     },
     {
       "parameters": {
-        "jsCode": "// Format all LLM route responses into unified output\nconst data = $input.first().json;\nconst classifier = $node['AI Classifier'].json.output;\nconst chatId = $node['Normalize'].json.chatId;\n\nlet response = '';\n\n// Helper to strip HTML entities/tags from Brave API responses\nconst clean = (s) => s\n  .replace(/<[^>]+>/g, '')\n  .replace(/&amp;/g, '&')\n  .replace(/&quot;/g, '\"')\n  .replace(/&#x27;/g, \"'\")\n  .replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>')\n  .replace(/&nbsp;/g, ' ');\n\nif (data.web && data.web.results !== undefined) {\n  // Route 1: Brave Search\n  const results = data.web.results || [];\n  if (results.length > 0) {\n    const top = results.slice(0, 3);\n    response = top.map((item, i) => {\n      const desc = clean(item.description || '').slice(0, 80);\n      return `${i + 1}. ${clean(item.title)}\\n   ${item.url}\\n   ${desc}`;\n    }).join('\\n\\n');\n  } else {\n    response = 'No search results found.';\n  }\n} else if (data.choices && data.choices[0]) {\n  // Route 2: Perplexity\n  response = data.choices[0].message.content || 'No research results.';\n} else {\n  // Route 0: Groq Reasoning\n  response = data.text || data.response || 'No response generated.';\n}\n\nreturn [{ json: { response, chatId } }];"
+        "jsCode": "// Format all LLM route responses into unified output\nconst data = $input.first().json;\nconst classifier = $node['AI Classifier'].json.output;\nconst chatId = $node['Normalize'].json.chatId;\n\nlet response = '';\n\n// Helper to strip HTML entities/tags from Brave API responses\nconst clean = (s) => s\n  .replace(/<[^>]+>/g, '')\n  .replace(/&amp;/g, '&')\n  .replace(/&quot;/g, '\"')\n  .replace(/&#x27;/g, \"'\")\n  .replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>')\n  .replace(/&nbsp;/g, ' ');\n\nif (data.web && data.web.results !== undefined) {\n  // Route 1: Brave Search\n  const results = data.web.results || [];\n  if (results.length > 0) {\n    const top = results.slice(0, 3);\n    response = top.map((item, i) => {\n      const desc = clean(item.description || '').slice(0, 80);\n      return `${i + 1}. ${clean(item.title)}\\n   ${item.url}\\n   ${desc}`;\n    }).join('\\n\\n');\n  } else {\n    response = 'No search results found.';\n  }\n} else if (data.choices && data.choices[0]) {\n  // Route 2: Perplexity\n  response = data.choices[0].message.content || 'No research results.';\n} else {\n  // Route 0: Reasoning\n  response = data.text || data.response || 'No response generated.';\n}\n\nreturn [{ json: { response, chatId } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -531,6 +562,19 @@
       ],
       "id": "a3a5ce05-f339-423b-b35e-e11d37ee90d7",
       "name": "Format Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Telegram refuses a message over 4096 characters. Every reply passes here, so a long one goes out in\n// parts, cut at a paragraph, else a line, else a space.\nconst LIMIT = 4000;\nconst cut = (s) => [s.lastIndexOf('\\n\\n', LIMIT), s.lastIndexOf('\\n', LIMIT), s.lastIndexOf(' ', LIMIT)]\n  .find((i) => i > LIMIT / 2) ?? LIMIT;\nconst out = [];\nfor (const item of $input.all()) {\n  let rest = String(item.json.response ?? '');\n  while (rest.length > LIMIT) {\n    const at = cut(rest);\n    out.push({ json: { ...item.json, response: rest.slice(0, at).trimEnd() } });\n    rest = rest.slice(at).trimStart();\n  }\n  out.push({ json: { ...item.json, response: rest } });\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10704,
+        4080
+      ],
+      "id": "spl00001-0001-4001-8001-000000000001",
+      "name": "Split Reply"
     },
     {
       "parameters": {
@@ -544,7 +588,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        10704,
+        10928,
         4080
       ],
       "id": "85d63d7d-2691-4d12-a879-21c6783cd497",
@@ -585,7 +629,7 @@
     },
     {
       "parameters": {
-        "content": "## Menu Handler v2 — Config-Driven + Memory\n\nHub-and-spoke with intelligent routing.\n\n### Entry Points\n- Telegram Trigger (buttons + messages)\n- Chat Trigger (MCP/programmatic)\n- Execute Workflow Trigger (subworkflow calls)\n\n### 1. Agent Registry (Config node)\nAdd new agents by editing the Config node only. No other changes needed\nfor button/command routing. For AI routing, also add the key to the\nClassifier Output Parser enum.\n\n### 2. Conversation Memory\nRouter Memory (Postgres) gives the AI Classifier context across messages.\nFollow-up questions route correctly.\n\n### 3. Unified Routing\nThe AI Classifier routes to both agents (expenses, learning, deals)\nAND LLM backends (Groq, Brave, Perplexity).\n\n### Setup\nSee setup-guide.md for full post-import checklist.",
+        "content": "## Menu Handler v2 — Config-Driven + Memory\n\nHub-and-spoke with intelligent routing.\n\n### Entry Points\n- Telegram Trigger (buttons + messages)\n- Chat Trigger (MCP/programmatic)\n- Execute Workflow Trigger (subworkflow calls)\n\n### 1. Agent Registry (Config node)\nAdd new agents by editing the Config node only. No other changes needed\nfor button/command routing. For AI routing, also add the key to the\nClassifier Output Parser enum.\n\n### 2. Conversation Memory\nRouter Memory (Postgres) gives the AI Classifier context across messages.\nFollow-up questions route correctly.\n\n### 3. Unified Routing\nThe AI Classifier routes to both agents (expenses, learning, deals)\nAND LLM backends (reasoning LLM, Brave, Perplexity).\n\n### Setup\nSee setup-guide.md for full post-import checklist.",
         "height": 600,
         "width": 500
       },
@@ -661,7 +705,8 @@
               "rightValue": "",
               "operator": {
                 "type": "string",
-                "operation": "isNotEmpty"
+                "operation": "notEmpty",
+                "singleValue": true
               }
             }
           ],
@@ -681,17 +726,6 @@
   ],
   "connections": {
     "Telegram Trigger": {
-      "main": [
-        [
-          {
-            "node": "Whitelist",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Whitelist": {
       "main": [
         [
           {
@@ -764,6 +798,28 @@
         ],
         [
           {
+            "node": "Load History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load History": {
+      "main": [
+        [
+          {
+            "node": "Format History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format History": {
+      "main": [
+        [
+          {
             "node": "AI Classifier",
             "type": "main",
             "index": 0
@@ -782,7 +838,7 @@
         ]
       ]
     },
-    "Groq Classifier LLM": {
+    "Classifier LLM": {
       "ai_languageModel": [
         [
           {
@@ -808,7 +864,12 @@
       "ai_memory": [
         [
           {
-            "node": "AI Classifier",
+            "node": "Load History",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "Save Turn",
             "type": "ai_memory",
             "index": 0
           }
@@ -819,7 +880,7 @@
       "main": [
         [
           {
-            "node": "Groq Reasoning",
+            "node": "Reasoning",
             "type": "main",
             "index": 0
           }
@@ -876,7 +937,7 @@
         ]
       ]
     },
-    "Groq Reasoning": {
+    "Reasoning": {
       "main": [
         [
           {
@@ -887,11 +948,11 @@
         ]
       ]
     },
-    "Groq Reasoning LLM": {
+    "Reasoning LLM": {
       "ai_languageModel": [
         [
           {
-            "node": "Groq Reasoning",
+            "node": "Reasoning",
             "type": "ai_languageModel",
             "index": 0
           }
@@ -924,7 +985,12 @@
       "main": [
         [
           {
-            "node": "Send Reply",
+            "node": "Split Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save Turn",
             "type": "main",
             "index": 0
           }
@@ -957,7 +1023,7 @@
       "main": [
         [
           {
-            "node": "Send Reply",
+            "node": "Split Reply",
             "type": "main",
             "index": 0
           }
@@ -965,6 +1031,17 @@
       ]
     },
     "Build Help": {
+      "main": [
+        [
+          {
+            "node": "Split Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Reply": {
       "main": [
         [
           {
@@ -1000,6 +1077,10 @@
         }
       }
     ]
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
   },
   "meta": {
     "templateCredsSetupCompleted": true,

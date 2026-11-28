@@ -100,7 +100,7 @@ Disabled branches:
 | 14 | Google Gemini Chat Model (unused) | lmChatGoogleGemini | Placeholder node |
 
 ## Notes
-- Chat ID for Telegram bot: `YOUR_CHAT_ID_2` (see Telegram Trigger1 notes)
+- Only the owner can send invoices: Receive Invoice Photo's Restrict to User IDs holds `YOUR_CHAT_ID_1`
 - Google Sheets document: `Billing_Ledger` (ID: `YOUR_BILLING_LEDGER_SHEET_ID`)
 - Output columns mapped: supplier_name, supplier_address, invoice_date, total_amount_due, currency_code, subtotal_amount, recipient_business_name, payment_method, date_paid, payment_reference
 - Edit Fields node uses regex to strip markdown code blocks: `.replace(/^(```json\\n)?(.*?)(\\n```)?$/s, '$2')`

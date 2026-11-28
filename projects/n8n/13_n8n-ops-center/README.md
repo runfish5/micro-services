@@ -27,17 +27,10 @@ This project hosts the lab's **failure-alerting safety net**:
 
 ## Configuration
 
-### Whitelist
+### Who can use it
 
-Authorized Telegram chat IDs are defined in the **Whitelist Check** node:
-
-```javascript
-['YOUR_CHAT_ID_1', 'YOUR_CHAT_ID_2'].includes(String($json.message.chat.id))
-```
-
-To add a new user:
-1. Get their chat ID (send a message to the bot, check trigger output)
-2. Add the ID string to the array
+Only the owner: the **Telegram Trigger**'s Restrict to User IDs holds `YOUR_CHAT_ID_1`, and anyone
+else's message starts no execution. To add a user, append their Telegram id, comma-separated.
 
 ### Credentials
 

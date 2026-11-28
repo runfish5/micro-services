@@ -160,16 +160,15 @@ function check(file) {
   process.exit(errors.length ? 1 : 0);
 }
 
-function rename(file, mapFile) {
-  const wf = load(file);
-  const map = load(mapFile);
+// Renames nodes in a workflow object, with every connection and `$('…')` reference. Throws on a bad map.
+function renameNodes(wf, map) {
   const names = new Set(wf.nodes.map((n) => n.name));
   for (const [from, to] of Object.entries(map)) {
-    if (!names.has(from)) die(`rename: no node named "${from}"`);
-    if (names.has(to) && !(to in map)) die(`rename: "${to}" already exists`);
+    if (!names.has(from)) throw new Error(`rename: no node named "${from}"`);
+    if (names.has(to) && !(to in map)) throw new Error(`rename: "${to}" already exists`);
   }
   const targets = Object.values(map);
-  if (new Set(targets).size !== targets.length) die('rename: two nodes map to the same new name');
+  if (new Set(targets).size !== targets.length) throw new Error('rename: two nodes map to the same new name');
 
   const to = (name) => (Object.prototype.hasOwnProperty.call(map, name) ? map[name] : name);
   const rewrite = (s) => s.replace(REF, (all, open, q, inner, close) => {
@@ -192,11 +191,33 @@ function rename(file, mapFile) {
   if (wf.pinData) {
     wf.pinData = Object.fromEntries(Object.entries(wf.pinData).map(([k, v]) => [to(k), v]));
   }
+  // A trigger's poll state lives under `node:<name>`, the inner object keyed by the name too; a live
+  // copy that loses it re-polls from "now" and skips what arrived in between.
+  if (wf.staticData && typeof wf.staticData === 'object') {
+    wf.staticData = Object.fromEntries(Object.entries(wf.staticData).map(([k, v]) => {
+      if (!k.startsWith('node:')) return [k, v];
+      const name = k.slice(5);
+      const inner = v && typeof v === 'object' && name in v ? { ...v, [to(name)]: v[name] } : v;
+      if (inner !== v && to(name) !== name) delete inner[name];
+      return [`node:${to(name)}`, inner];
+    }));
+  }
+  return wf;
+}
+
+function rename(file, mapFile) {
+  const map = load(mapFile);
+  let wf;
+  try { wf = renameNodes(load(file), map); } catch (e) { die(e.message); }
   fs.writeFileSync(file, JSON.stringify(wf, null, 2) + '\n');
   console.log(`${file}: renamed ${Object.keys(map).length} node(s)`);
 }
 
-const [cmd, file, mapFile] = process.argv.slice(2);
-if (cmd === 'check' && file) check(file);
-else if (cmd === 'rename' && file && mapFile) rename(file, mapFile);
-else die('Usage: node scripts/n8n-template.js check <workflow.json> | rename <workflow.json> <map.json>');
+module.exports = { REF, eachString, unescape, renameNodes };
+
+if (require.main === module) {
+  const [cmd, file, mapFile] = process.argv.slice(2);
+  if (cmd === 'check' && file) check(file);
+  else if (cmd === 'rename' && file && mapFile) rename(file, mapFile);
+  else die('Usage: node scripts/n8n-template.js check <workflow.json> | rename <workflow.json> <map.json>');
+}

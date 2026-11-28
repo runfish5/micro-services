@@ -33,7 +33,7 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "GOOGLE_SHEET_ID_BILLING_LEDGER",
+          "value": "YOUR_BILLING_LEDGER_SPREADSHEET_ID",
           "mode": "id"
         },
         "sheetName": {
@@ -115,7 +115,7 @@
         "operation": "appendOrUpdate",
         "documentId": {
           "__rl": true,
-          "value": "GOOGLE_SHEET_ID_BILLING_LEDGER",
+          "value": "YOUR_BILLING_LEDGER_SPREADSHEET_ID",
           "mode": "id"
         },
         "sheetName": {

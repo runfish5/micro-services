@@ -41,19 +41,24 @@ Canonical registry of infrastructure assets and workflows. Update when adding ne
 | - | telegram-invoice-ocr-to-excel | `00_telegram-invoice-ocr-to-excel/telegram-invoice-ocr-to-excel.n8n.json` |
 | - | LLM-bulk-responses | `01_LLM-bulk-responses/1_LLM-bulk-responses.n8n.json` |
 | `hU2oF1m2sUnPiUZelb6d2` | smart-table-fill | `02_smart-table-fill/workflows/smart-table-fill.n8n.json` |
-| - | smart-folder2table | `02_smart-table-fill/workflows/smart-folder2table.json` (manual or as subworkflow) |
+| `tUfEtHbhOGt-GaYwRXsdT` | smart-folder2table | `02_smart-table-fill/workflows/smart-folder2table.json` (manual or as subworkflow) |
 | `OxCveU5jAa3uk_3DhRMra` | inbox-attachment-organizer | `04_inbox-attachment-organizer/workflows/inbox-attachment-organizer.json` |
-| - | expense-trend-report | `04_inbox-attachment-organizer/workflows/subworkflows/expense-trend-report.json` |
-| - | daily-briefing | `05_daily-briefing/workflows/daily-briefing.json` (simplified steward; the full one is `12_steward`) |
+| `jJmiXA2vJbkk3WKX` | expense-trend-report | `04_inbox-attachment-organizer/workflows/subworkflows/expense-trend-report.json` |
+| `L17c4rVjh9kwcdAj` | daily-briefing | `05_daily-briefing/workflows/daily-briefing.json` (simplified steward; the full one is `12_steward`) |
 | - | exact-recall-across-collections | `06_exact-recall-across-collections/workflows/exact-recall-across-collections.json` |
-| - | menu-handler | `12_steward/workflows/menu-handler.json` (config-driven routing + conversation memory) |
+| `U7Kt-Jnn3_CQoOUneoIyW` | menu-handler | `12_steward/workflows/menu-handler.json` (config-driven routing + conversation memory) |
 | - | telegram-command-interface | `13_n8n-ops-center/telegram-command-interface.n8n.json` |
-| - | ZZ_db-guard-test [sandbox] | `14_db-janitor/workflows/db-guard-sandbox-writer.json` (drill target; unpublished except during a drill) |
+| `Nb5JB60HDNoTzLIi` | ZZ_db-guard-test [sandbox] | `14_db-janitor/workflows/db-guard-sandbox-writer.json` (drill target; unpublished except during a drill) |
 | `49JyBpZtRzBZyMmW` | commitments | `16_commitments-ledger/workflows/commitments.json` (one workflow: generate 06:30 + digest + tap) |
 | `ykuOczmIegskR6jb` | Site Forms | `17_site-forms/workflows/site-forms.n8n.json` (`.local` variant alongside): **active**; webhook path `reach`, header auth. Sender = the website's `/api/reach` |
 | `g7CQZpGssKXuJ8m0` | Account Trail | `18_account-trail/workflows/account-trail.n8n.json` (`.local` variant alongside): **active**; webhook path `account-trail`, header auth. Sender = the PromptPotter app's admin bot, every half hour |
 | `E88YP0uFpCZIqykR` | Bot Detector | `20_bot-detector/workflows/bot-detector.n8n.json` (`.local` variant alongside): **active**; daily at 04:00 |
-| `G766da6yCLuQS50T` | Signup Intake → CRM triage | `shared/signup-intake.n8n.json` (`.local` variant alongside) — **active**; live webhook path is `promptpotter-waitlist`, NOT the committed `signup-intake`. Sender = the PromptPotter app; auto-writes the CRM row; account email on |
+| `G766da6yCLuQS50T` | Signup Intake → CRM triage | `shared/signup-intake.n8n.json` (`.local` variant alongside) — **active**; live webhook path is `promptpotter-waitlist`, NOT the committed `signup-intake`. Sender = the PromptPotter app; auto-writes the CRM row; account email on. public: `Hosted Signup Form` (the sign-up page itself) |
+| `MgChNDz5NCxNJL6H` | visit-log | `15_site-visits/workflows/visit-log.n8n.json` (`.local` variant alongside). public: `Visit Webhook` (the site's beacon, sent by visitors' browsers) |
+| `5JzEQS9I8Xa6dtB6` | visits-prune | `15_site-visits/workflows/visits-prune.n8n.json` (`.local` variant alongside) |
+| `yU2LEnQFvy2aVQY1` | eval-harness | `shared/eval-harness.json` (manual; the base the per-prompt copies start from) |
+| `quV6vxoIQxIdfdrR` | eval-harness - Classify Email (requires_action) | `shared/eval-harness.json` (a per-prompt copy, edited live: not compared) |
+| `6idnhmnjIEXLgqGD` | eval-harness - Extract Data from String (CRM fill) | `shared/eval-harness.json` (a per-prompt copy, edited live: not compared) |
 
 ### Subworkflows
 
@@ -66,21 +71,25 @@ Canonical registry of infrastructure assets and workflows. Update when adding ne
 | `eShHXaF_dgYe0K2lMb8AY` | gmail-processor-datesize | `04_inbox-attachment-organizer/workflows/subworkflows/gmail-processor-datesize.json` | Manual runs (generic: Gmail search → target per email) |
 | `9YhVTcTyX-7B11d_Tcd17` | record-search | `02_smart-table-fill/workflows/subworkflows/record-search.json` | inbox-attachment-organizer |
 | `eLLyvCnMDTXQDkO7sj9DA` | contact-memory-update | `02_smart-table-fill/workflows/subworkflows/contact-memory-update.json` | smart-table-fill |
-| - | learning-notes | `12_steward/workflows/subworkflows/learning-notes.json` | menu-handler (via Config registry) |
-| - | deal-finder | `12_steward/workflows/subworkflows/deal-finder.json` | menu-handler (via Config registry) |
-| - | price-checker | `12_steward/workflows/subworkflows/price-checker.json` | deal-finder, daily-briefing |
+| `IKA8U9z7bVwCYuhU` | learning-notes | `12_steward/workflows/subworkflows/learning-notes.json` | menu-handler (via Config registry) |
+| `2_Jk_DnmQcnpRdceAsh21` | deal-finder | `12_steward/workflows/subworkflows/deal-finder.json` | menu-handler (via Config registry) |
+| `VC2ovszzzrFvafZ4` | price-checker | `12_steward/workflows/subworkflows/price-checker.json` | deal-finder, daily-briefing |
 | `49JyBpZtRzBZyMmW` | commitments | `16_commitments-ledger/workflows/commitments.json` | daily-briefing (Plugins registry) and menu-handler (Config `task`) — **must stay active** or both callers fail |
 | `ykuOczmIegskR6jb` | Site Forms (its `When Called for Briefing` trigger) | `17_site-forms/workflows/site-forms.n8n.json` | daily-briefing (Plugins registry, key `reach`): the `SITE INBOX` section. **Must stay active** or the section fails |
 | `g7CQZpGssKXuJ8m0` | Account Trail (its `When Called for Briefing` trigger) | `18_account-trail/workflows/account-trail.n8n.json` | daily-briefing (Plugins registry, key `app`): the `APP` section. **Must stay active** or the section fails |
 | `E88YP0uFpCZIqykR` | Bot Detector (its `When Called for Briefing` trigger) | `20_bot-detector/workflows/bot-detector.n8n.json` | daily-briefing (Plugins registry, key `bots`): the `BOTS` section. **Must stay active** or the section fails |
 | `V6hII7rSZbceuOiv` | Records Store (HTTP) | `19_records-store/workflows/records-store-http.n8n.json` (`.local` variant alongside) | visit-log, visits-prune, daily-briefing, Site Forms, Signup Intake, Bot Detector: every read and write of `visits`, `messages`, `subscribers`, `signups`, `verdicts`. **Must stay active** or all six fail |
+| `ZApb5gbnxdZaUR5S` | llm-rate-limit | `shared/llm-rate-limit.json` | smart-table-fill, inbox-attachment-organizer |
+| `7A07MNHtaj2tnbbX` | stopped-emails | `04_inbox-attachment-organizer/workflows/subworkflows/stopped-emails.json` | inbox-attachment-organizer, menu-handler |
+| `HGEUEyWfFhKi9EAZ` | board-digest | `16_commitments-ledger/workflows/board-digest.json` | daily-briefing: the `BOARD` section |
+| `XKXbIKkFcP1cqke6` | upkeep-digest | `10_error-handler/workflows/upkeep-digest.json` | daily-briefing, board-digest: the `UPKEEP` section |
 
 ### Support Workflows
 
 | Workflow ID | Name | File Path |
 |-------------|------|-----------|
-| - | error-handler | `10_error-handler/workflows/010-error-handler.json` |
-| - | 8-hour-incident-resolver | `11_8-hours-incident-resolver/workflows/011-8-hour-incident-resolver.json` |
+| `mihL1_oEOcM1DYhHINj5B` | error-handler | `10_error-handler/workflows/010-error-handler.json` |
+| `5lwUC2lrHaoNNlhrP1y-n` | 8-hour-incident-resolver | `11_8-hours-incident-resolver/workflows/011-8-hour-incident-resolver.json` |
 
 ## Project dependency order
 
@@ -116,7 +125,9 @@ ordering is genuinely broken and the projects should be renumbered or merged ins
 
 ## Notes
 
-- Workflow IDs marked `-` are standalone (not called by Execute Workflow nodes)
+- A Workflow ID is the live workflow; `-` means the file is not deployed on the instance.
+  `npm run wf:parity` compares every row that has an id with its live copy, GET only. Run it before
+  and after a live PUT.
 - `cachedResultName` in Execute Workflow nodes should match the "Name" column
 - When renaming workflows in n8n, update both the JSON file and this registry
 - **Briefing plugin registry**: `daily-briefing` has a `Plugins` Code node listing morning
