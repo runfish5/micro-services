@@ -11,8 +11,7 @@ call points.
 
 | File | What |
 |---|---|
-| `workflows/inbox-attachment-organizer.json` | main workflow (57 nodes) |
-| `../shared/llm-rate-limit.json` | what a failed LLM call does next: wait out a per-minute 429, stop on a per-day one. Called by the classifier, the extractor and smart-table-fill. Live ID `ZApb5gbnxdZaUR5S` |
+| `workflows/inbox-attachment-organizer.json` | main workflow (54 nodes) |
 | `workflows/subworkflows/stopped-emails.json` | the held-back list: the briefing's `inbox` section and `/rerun_attachments` (menu-handler agent). Live ID `7A07MNHtaj2tnbbX` |
 | `workflows/subworkflows/gmail-processor-datesize.json` | Gmail search → target workflow per email. Its Config defaults catch up the organizer. Live ID `eShHXaF_dgYe0K2lMb8AY`. Docs: `docs/gmail-processor-datesize.md` |
 | `workflows/gmail-backup.json` | standalone backup, verify and restore of the mailbox. Live ID `13vNowtGuPAKnfhj`. Docs: `docs/gmail-backup.md` |
@@ -50,16 +49,12 @@ Rules for `Prepare Ledger Row`, and for any many-to-one Code node:
   Category` and the writes: Drive, ledger, report. The documents rejoin the filing branch at
   `Join Documents`. So a stop on a daily quota leaves nothing written, and a rerun files the email
   once; no write needs a check-before-write. Keep it that way: a new LLM call goes before the router.
-- **Every 429 asks `llm-rate-limit`.** `Classify Email` and `Extract Invoice Data` (and
-  smart-table-fill's batch extraction) leave on their error output to an Execute Workflow node. The
-  sub-workflow repeats the call with one token to read the limit the LLM node drops. Per minute: it
-  waits what the provider names and the caller sends the same item again, at most 6 times. Per
-  day: the email is held back (below). Any other error: `Fail With LLM Error` fails the run with
-  the LLM's message. contact-memory-update's own LLM (called async by the fill) asks it too: per
-  minute it waits, per day it fails with the provider's message, since it has no held-back list.
-  Not covered: the fill's rare `Generate Schema with LLM`.
-- A free tier with 200,000 tokens per day covers about 40 emails per day. A backlog needs a paid
-  tier: about 20 s per email, no pause needed.
+- **A failed text LLM call fails the run.** `Classify Email` (2 tries) and `Extract Invoice Data`
+  (4 tries, 5 s apart) retry in the node; a call that still fails fails the run with the LLM's
+  message, and the error handler files it for the resolver's retry, like any failure (a 429 is
+  `rate_limit`, retryable; a 402 is `billing_error`, for a person). smart-table-fill reports a
+  failed batch in `extraction_error` and goes on; contact-memory-update fails. Only the vision LLM's
+  free daily quota holds an email back (below).
 - **Not every MIME part is an attachment.** `Drop Non-Attachment Parts` drops every part whose bytes
   the HTML embeds (the mail parser turns each `cid:` part into a `data:` URI), and every S/MIME or PGP
   signature, so logos and `smime.p7s` never reach the vision LLM, the extractor or Drive. The rest
@@ -138,7 +133,7 @@ The dataset holds personal mail even when pseudonymized: it never goes into a re
 workflow again from the catch-up entry. Everything after the entry reads one email (`first()`, one
 cleaned body), so a poll that returned several emails used to file the first and leave the rest in
 `inProgress` with no error. `Merge All Branches` passes on one item (choose branch, input 2):
-labels set once. Inputs 1 and 2 both come from `If Contact Stopped`, after the last LLM call:
+labels set once. Inputs 1 and 2 both come from `Update Contact Record`, after the last LLM call:
 measured in a sandbox (executions 14699–14702), n8n runs a 3-input choose-branch Merge at the end
 of a run when 2 of its 3 inputs have data, never with 1; a 2-input one never runs with 1.
 
@@ -147,10 +142,11 @@ of a run when 2 of its 3 inputs have data, never with 1; a 2-input one never run
 agent session, call it from a throwaway webhook workflow that passes nothing (at most
 `max_emails`), then delete that workflow. It finds the emails the organizer missed and runs the
 organizer's catch-up entry once per email, one after another, 45 s apart, so each passes the same
-guards as live mail: inline images dropped, the shared vision slot, the per-minute waits, and the
-stopped list when any daily quota runs out (one alert per model and day, the run goes on;
-`/rerun_attachments` files them after the reset). A per-minute 429 that outlasts 6 waits fails
-the target run: the processor stops there after one alert, and the next click continues. Never call the organizer directly in a loop, and never
+guards as live mail: inline images dropped, the shared vision slot, the vision per-minute waits,
+and the stopped list when the vision daily quota runs out (one alert per model and day, the run
+goes on; `/rerun_attachments` files them after the reset). A target run that fails (a vision 429
+that outlasts its waits, or a text LLM call that fails) stops the processor there after one
+alert, and the next click continues. Never call the organizer directly in a loop, and never
 start two backfills at once.
 
 **Three Gmail labels.** `inProgress` is set at the start and removed at the end, so an email that

@@ -39,7 +39,7 @@ Email → Tag 'inProgress' → Download Attachments → Text Extraction (vision 
                                                                                ↓                     ↓
                                                                     Contact branch (record-search → smart-CRM-fill, LLM)
                                                                                ↓
-                                                                     If Contact Stopped ──→ Merge[0], Merge[1]
+                                                                     Update Contact Record ──→ Merge[0], Merge[1]
                                                                                ↓
                                                                           Switch Router
                                                     ┌──── financial ──────────┼── actionable ──┬── fallback ──┐
@@ -71,22 +71,16 @@ Email → Tag 'inProgress' → Download Attachments → Text Extraction (vision 
                           ├─ an image came back stopped (vision daily quota) → hold back, see below
                           └─ otherwise → Clean Email Body
     ↓
-  Build Email Context → Classify Email (Classifier LLM)
-    │  error output → Check Classifier Rate Limit (llm-rate-limit) → Route Classifier Rate Limit
-    │     retry → Classify Email · stop → hold back · other → Fail With LLM Error
+  Build Email Context → Classify Email (Classifier LLM; a call that still fails after its retry fails the run)
     ↓
   If Financial Email
     ├─ financial → Prepare Attachments → Loop Over Documents ⇄ Extract Invoice Data (one document per pass)
-    │     error output → Check Extractor Rate Limit → Route Extractor Rate Limit
-    │        retry → Extract Invoice Data · stop → hold back · other → Fail With LLM Error
     │     done → Join Documents[0] + Look Up Contact (once)
     └─ not financial → Look Up Contact
     ↓
-  Look Up Contact → Prepare Contact Input → Update Contact Record → If Contact Stopped (once)
-    ├─ stopped (smart-table-fill hit its daily quota) → hold back
-    └─ otherwise → Merge[0], Merge[1], Route by Email Category
+  Look Up Contact → Prepare Contact Input → Update Contact Record → Merge[0], Merge[1], Route by Email Category
     ↓
-  Route by Email Category (Switch with fallbackOutput: "extra")
+  Route by Email Category (Switch with fallbackOutput: "extra"; runs once per email)
     ├─ documents extracted (Loop Over Documents ran) → [disabled] Filter by Sender Whitelist → Join Documents[1] → If Has Attachments
     │     ├─ Yes → Find Filed Copy → (not filed: Upload File to Drive) → Merge Filed → Add gdr Label → Prepare Ledger Row → Upsert Ledger Row in Sheets → Send Completion Message → Merge[2]
     │     └─ No  → Prepare Ledger Row → Upsert Ledger Row in Sheets → Send Completion Message → Merge[2]
@@ -98,9 +92,7 @@ Email → Tag 'inProgress' → Download Attachments → Text Extraction (vision 
 
 ### Hold back on a used-up daily quota
 ```
-  If Attachments Stopped (any converter item has status `stopped`: vision)
-  Route Classifier Rate Limit / Route Extractor Rate Limit (output stop)
-  If Contact Stopped (true)
+  If Attachments Stopped (any converter item has status `stopped`: the vision LLM's free daily quota)
     → Read Stopped Emails → Prepare Stop Notice → Save Stopped Email (data table stopped_emails, upsert by message_id, stopped_by = the stage)
     → If First Stop Today → Send Stop Notice (Telegram: stage, model, limit, reset; one per model and quota day; Rerun button)
 ```
@@ -140,18 +132,15 @@ START (one email): When Called for Catch-up
         ├→ Clean Email Body
         └→ Build Email Context
    *11    └→ Classify Email
-              │  (error output: Check Classifier Rate Limit → Route Classifier Rate Limit; see CLAUDE.md LLM limits)
               │
               └→ If Financial Email
                     ├─ FINANCIAL: Prepare Attachments
                     │  └→ Loop Over Documents ⇄ Extract Invoice Data
-                    │     (error output: Check Extractor Rate Limit → Route Extractor Rate Limit)
                     │     └─ done → Join Documents[0], Look Up Contact
                     └─ OTHER: Look Up Contact
                           └→ Prepare Contact Input
-                             └→ Update Contact Record
-                                └→ If Contact Stopped ──→ Merge[0], Merge[1]
-                                   └→ Route by Email Category (Switch, fallbackOutput: "extra")
+                             └→ Update Contact Record ──→ Merge[0], Merge[1]
+                                └→ Route by Email Category (Switch, fallbackOutput: "extra", once)
                     │
                     ├─ DOCUMENTS EXTRACTED (output 0):
                     │  └→ [disabled] Filter by Sender Whitelist
@@ -265,13 +254,7 @@ Rules, constraints and the case table: `CLAUDE.md` (Ledger Grain) and `README.md
 - **Called by**: Update Contact Record (the workflow is named `smart-CRM-fill` on the instance)
 - **Purpose**: Extracts structured data from email body into contact sheet
 - **Location**: `../02_smart-table-fill/workflows/smart-table-fill.n8n.json`
-- **Note**: One LLM call per schema batch, one batch per pass. A 429 asks `llm-rate-limit`: per minute waits and sends the batch again; per day returns `{status: 'stopped', rate_limit}` before any write, and `If Contact Stopped` holds the email back
-
-### 5. llm-rate-limit
-- **Called by**: Check Classifier Rate Limit, Check Extractor Rate Limit (and smart-table-fill's Check Fill Rate Limit)
-- **Location**: `../shared/llm-rate-limit.json`
-- **Input**: `error`, `model`, `attempt` (`$runIndex`), `item` (what the LLM read)
-- **Output**: the item plus `rate_limit: {action: retry | stop | other, limit, wait_s, quota_limit, resets_at, message, model}`
+- **Note**: One LLM call per schema batch, one batch per pass. A batch whose call still fails after its retry is left unfilled and named in `extraction_error`
 
 **Design Principle:** Gmail, Drive and Sheets share one Google OAuth credential. The only other credentials are the LLM API key and the optional Telegram bot.
 
@@ -282,7 +265,7 @@ Each Execute Workflow node lists the inputs it passes in its Notes (the restore 
 - Google Sheets provides a queryable database of all processed invoices
 - The folder structure makes manual file browsing intuitive
 - **Three Gmail labels**: `inProgress` is a temporary canary applied at start and removed on success (emails still carrying it indicate failed processing). `n8n` is a permanent success marker applied once after the Merge convergence. `gdr` marks emails whose attachments were saved to Google Drive (attachment branch only).
-- **Merge convergence**: `If Contact Stopped` feeds inputs 1 and 2 of the 3-input `Merge All Branches` node, the routed branch (notify, financial, fallback) input 3. It passes on input 2 only, so `Add n8n Label` and `Remove inProgress Label` execute exactly once. A held-back email reaches none of its inputs, so it is never labelled done.
+- **Merge convergence**: `Update Contact Record` feeds inputs 1 and 2 of the 3-input `Merge All Branches` node, the routed branch (notify, financial, fallback) input 3. It passes on input 3 only, and `Route by Email Category` runs once (`executeOnce`), so `Add n8n Label` and `Remove inProgress Label` execute exactly once. A held-back email reaches none of its inputs, so it is never labelled done.
 - **Action alert**: an `actionable` email with `requires_action` leaves `Route by Email Category` on output 1 and goes straight to Telegram as `⚡ URGENT` (`Send Category Message`, then Merge[2]): `requires_action` means urgent or potentially urgent, worth a ping before the owner's next inbox pass (at least every 48 h). A financial email with `requires_action` (failed payment, reminder, debt collection) starts its report with `⚡ URGENT: money`. Outbound mail (the owner wrote it, including the owner's own alerts) and calendar notifications (`calendar-notification@google.com`: the calendar already reminds the owner) never count: both checks are `requires_action && direction !== 'outbound' && contact_email !== 'calendar-notification@google.com'`, so neither ever pings. Fallback is output 2.
 - Financial documents without attachments still get logged via the "No" branch (LLM extracts data from email body)
 - Filter by Sender Whitelist is disabled by default; before enabling it, edit its sender array (a red warning sticky marks it), or every financial email is dropped. It sits after extraction, so a dropped email's documents were still extracted, and it is still labelled `n8n`

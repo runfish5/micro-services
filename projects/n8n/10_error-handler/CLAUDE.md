@@ -24,6 +24,7 @@ matching remains the fallback for `NodeOperationError`, which carries no code.
 | `handler_blind` | critical | No | **This workflow** could not find the error in the trigger payload. A failed trigger with an empty `trigger.error` says so and gets the action `open_the_failed_trigger` |
 | `auth_error` | critical | No | `401`/`403`, credential issues |
 | `rate_limit` | high | Yes | `429`, quota exceeded |
+| `billing_error` | critical | No | `402`, *insufficient credits*: prepaid credit used up, a person tops up |
 | `config_error` | high | No | `404` (a wrong id, never a transient), or a node parameter never set (`columns.schema is required`, *Could not get parameter*) |
 | `network_error` | high | Yes | `5xx`/`522`/`408`/`ECONN*`, timeout, *timed out*, task runner not matched |
 | `llm_schema_error` | high | Yes | "doesn't fit required format", "output parser", "failed to parse" |
@@ -63,7 +64,7 @@ Three rules earned by that, all load-bearing:
    cannot see the error, that *is* the incident → `handler_blind`, which names the payload keys it
    did find, so the next n8n upgrade that moves the shape says so on day one. The same holds for
    the alert's fields: an attachment count no node reported is unknown, and the alert prints the
-   attachment and LLM-call lines only for a failed node with a known cost.
+   attachment line only when the failed run names the count.
 2. **`llm_schema_error` must stay above `parse_error` and `validation_error`.** *"doesn't fit
    required format"* contains `required`, and *"failed to parse"* contains `parse` — either branch
    swallows it, and the type silently goes back to being unreachable.
@@ -106,9 +107,8 @@ names the `credential` (from the message, else the failed node).
 - The handler itself is unbound on purpose (self-binding would loop). Its own failures are
   therefore not logged. If that matters, bind it to a second, minimal handler.
 - The handler retries nothing itself. A rate-limited run gets its `FailedItems` row like every
-  other failure, and the resolver retries it. smart-folder2table and any-file2json-converter do not
-  yet wait out a per-minute 429 in the flow through `shared/llm-rate-limit.json`, as smart-table-fill
-  and the organizer do.
+  other failure, and the resolver retries it. Only the converter's vision LLM waits out a per-minute
+  429 in the flow.
 - The resolver (`11_8-hours-incident-resolver`) is active since 2026-11-27.
 - A sub-workflow failure its parent went past is never retried automatically, for example
   `smart-CRM-fill` calling `contact-memory-update` without waiting. It has three cases: the parent
@@ -116,10 +116,6 @@ names the `credential` (from the message, else the failed node).
   be right), and the parent is a harness or only wanted the result (a retry wastes calls). To tell
   them apart, the resolver would read the parent's status at retry time
   (`data.parentExecution.executionId`).
-
-## LLM Cost Estimation
-
-Calculates expected Groq/Google API calls for retry scheduling (rate-limit awareness). Cost varies by failed node - earlier failures = more work remaining.
 
 ## Setup
 

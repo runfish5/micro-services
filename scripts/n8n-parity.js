@@ -12,7 +12,10 @@
  *
  * Equal: a repo placeholder (YOUR_*, CREDENTIAL_ID_*) and any one live token; an empty value and a
  * missing one. Ignored: node ids (they only pair nodes), positions, webhook ids, pinData, versions.
- * Quiet: cached display values, and an old node name left in plain text after the renames.
+ * Quiet: cached display values, a value on one side only that is n8n's default (SAVE_DEFAULTS), and
+ * an old node name left in plain text after the renames.
+ * A registry row may declare what live holds instead of the repo (`live: \`Node › path = value\``),
+ * and `unbound` for a workflow that keeps no errorWorkflow. scripts/n8n-push.js sends a row.
  */
 'use strict';
 
@@ -32,7 +35,25 @@ const STICKY = 'n8n-nodes-base.stickyNote';
 const TELEGRAM = 'n8n-nodes-base.telegramTrigger';
 const CHAT = '@n8n/n8n-nodes-langchain.chatTrigger';
 const DOORS = new Set(['n8n-nodes-base.webhook', 'n8n-nodes-base.formTrigger']);
+const SHEETS = 'n8n-nodes-base.googleSheets';
 const CAP = 6;
+// n8n leaves a default out on save, so a value on one side only is equal when it is that default:
+// [node type (last segment), 'settings', or '' for any; key path suffix; default, or '*' for any].
+const SAVE_DEFAULTS = [
+  ['', 'disabled', false], ['', 'alwaysOutputData', false], ['', 'executeOnce', false],
+  ['', 'retryOnFail', false], ['', 'notesInFlow', false], ['', 'removed', false],
+  ['', 'attemptToConvertTypes', false], ['', 'convertFieldsToString', false],
+  ['', 'requiredField', false], ['', 'fieldType', 'text'], ['', 'conditions.options.version', '*'],
+  ['settings', 'binaryMode', 'separate'], ['settings', 'availableInMCP', false],
+  ['settings', 'timeSavedMode', 'fixed'], ['settings', 'callerPolicy', 'workflowsFromSameOwner'],
+  ['gmail', 'operation', 'send'], ['gmail', 'emailType', 'html'], ['googleSheets', 'operation', 'read'],
+  ['httpRequest', 'method', 'GET'], ['splitInBatches', 'batchSize', 1],
+  ['stickyNote', 'width', 240], ['stickyNote', 'height', 160],
+];
+const isDefault = (kind, at, v) => SAVE_DEFAULTS.some(([k, suffix, d]) => (k === '' || k === kind)
+  && (at === suffix || at.endsWith(`.${suffix}`)) && (d === '*' || d === v));
+// A Google id or a chat id in a printed value is masked: the output lands in chats and files.
+const LONG_ID = /\b(?=[\w-]*\d)(?=[\w-]*[a-z])(?=[\w-]*[A-Z])[\w-]{28,}\b|\b\d{8,}\b/g;
 
 const args = process.argv.slice(2);
 const verbose = args.includes('-v');
@@ -42,15 +63,20 @@ const targets = args.filter((a, i) => a !== '-v' && a !== '--live' && args[i - 1
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isEmpty = (v) => v === undefined || v === null || v === ''
   || (typeof v === 'object' && Object.keys(v).length === 0);
+// An Execute Workflow mapper with no fields maps nothing, as a missing one does.
+const emptyMapper = (v) => v?.mappingMode === 'defineBelow' && isEmpty(v.value) && !v.schema?.length;
 const short = (v) => {
   const s = typeof v === 'string' ? v : JSON.stringify(v);
   if (s === undefined) return '(none)';
-  return (s.length > 90 ? s.slice(0, 87) + '…' : s).replace(/\r?\n/g, '⏎');
+  return (s.length > 90 ? s.slice(0, 87) + '…' : s).replace(/\r?\n/g, '⏎').replace(LONG_ID, '‹id›');
 };
-// A placeholder stands for one live token: no whitespace or quote, so an insertion beside it still shows.
-// $("Name") and $('Name') are one reference.
+// A placeholder inside a string stands for one live token: no whitespace or quote, so an insertion
+// beside it still shows. A value that is a placeholder whole stands for any filled value with no
+// stray space around it. $("Name") and $('Name') are one reference.
+const WHOLE = new RegExp(`^(?:${PLACEHOLDER.source})$`);
+const filled = (l) => typeof l === 'string' && l !== '' && l === l.trim() && !new RegExp(UNFILLED.source).test(l);
 const refQuotes = (s) => s.replace(/\$\(\s*"([^"'\\]*)"\s*\)/g, "$('$1')");
-const same = (r, l) => r === l || refQuotes(r) === refQuotes(l)
+const same = (r, l) => r === l || refQuotes(r) === refQuotes(l) || (WHOLE.test(r) && filled(l))
   || (PLACEHOLDER.test(r) && new RegExp('^' + refQuotes(r).split(PLACEHOLDERS).map(esc).join('[^\\s\'"`]+') + '$').test(refQuotes(l)));
 // A string that differs only where the live copy still names a node by its old name, line by line.
 const onlyOldNames = (r, l, unrename) => {
@@ -70,9 +96,12 @@ function describe(r, l) {
   return `lines ${i + 1}-${R.length - j} (repo) / ${i + 1}-${L.length - j} (live) differ, first: repo «${short(R[i] ?? '')}» | live «${short(L[i] ?? '')}»`;
 }
 
-// Walks repo and live side by side; each difference is { at, quiet, what }.
-function diff(r, l, at, out, unrename) {
-  if (isEmpty(r) && isEmpty(l)) return;
+// Walks repo and live side by side; each difference is { at, quiet, what }. `kind` is the node's
+// type (last segment) or 'settings', for SAVE_DEFAULTS.
+function diff(r, l, at, out, ctx) {
+  const { unrename, kind } = ctx;
+  const none = (v) => isEmpty(v) || (at.endsWith('workflowInputs') && emptyMapper(v));
+  if (none(r) && none(l)) return;
   const quietKey = QUIET_KEYS.has(at.split('.').pop());
   if (typeof r === 'string' && typeof l === 'string') {
     if (same(r, l)) return;
@@ -90,21 +119,22 @@ function diff(r, l, at, out, unrename) {
       const y = lById.get(x.id) ?? rest[k++];
       const { id: _a, ...xs } = x;
       const { id: _b, ...ys } = y || {};
-      diff(xs, y ? ys : undefined, `${at}.${i}`, out, unrename);
+      diff(xs, y ? ys : undefined, `${at}.${i}`, out, ctx);
     });
-    for (const y of rest.slice(k)) diff(undefined, y, `${at}.+`, out, unrename);
+    for (const y of rest.slice(k)) diff(undefined, y, `${at}.+`, out, ctx);
     return;
   }
   if (r && l && typeof r === 'object' && typeof l === 'object' && Array.isArray(r) === Array.isArray(l)) {
-    for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) diff(r[k], l[k], at ? `${at}.${k}` : k, out, unrename);
+    for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) diff(r[k], l[k], at ? `${at}.${k}` : k, out, ctx);
     return;
   }
   if (r !== undefined && l !== undefined && String(r) === String(l)) return;
   if (typeof r === 'string' && PLACEHOLDER.test(r) && l !== undefined && typeof l !== 'object') return;
-  // n8n leaves a default out, so a short token, flag or number on one side only is most likely one.
-  const lone = r === undefined ? l : l === undefined ? r : null;
-  const defaultLike = lone !== null && (typeof lone === 'boolean' || typeof lone === 'number' || /^[A-Za-z][\w-]{0,24}$/.test(lone));
-  out.push({ at, quiet: quietKey || defaultLike, what: `repo ${short(r)} | live ${short(l)}` });
+  const lone = r === undefined ? l : l === undefined ? r : undefined;
+  // n8n sets a trigger's path to its webhook id when none is given.
+  const ownPath = at === 'parameters.path' && r === undefined && l === ctx.webhookId;
+  const quiet = quietKey || ownPath || (lone !== undefined && isDefault(kind, at, lone));
+  out.push({ at, quiet, what: `repo ${short(r)} | live ${short(l)}` });
 }
 
 function edges(wf) {
@@ -141,7 +171,8 @@ function align(repo, live) {
   return { renamed, map, onlyRepo, onlyLive, unrename };
 }
 
-function compare(repo, live) {
+// `bound`: the repo side holds real credential ids (a .local copy), so each must be live's.
+function compare(repo, live, { bound = false } = {}) {
   const { renamed, map, onlyRepo, onlyLive, unrename } = align(repo, live);
   const out = [];
   const add = (cls, what, quiet = false) => out.push({ cls, what, quiet });
@@ -155,13 +186,15 @@ function compare(repo, live) {
     if (!ln || onlyRepo.includes(rn)) continue;
     const strip = (n) => Object.fromEntries(Object.entries(n).filter(([k]) => !NODE_IGNORED.has(k)));
     const found = [];
-    diff(strip(rn), strip(ln), '', found, unrename);
+    diff(strip(rn), strip(ln), '', found, { unrename, kind: rn.type.split('.').pop(), webhookId: ln.webhookId });
     const loud = found.filter((d) => !d.quiet);
     if (rn.type === STICKY && loud.length) add('sticky', `${rn.name}: ${loud.map((d) => d.at.replace('parameters.', '')).join(', ')}`);
     else for (const d of found) add(`node "${rn.name}"`, `${d.at}: ${d.what}`, d.quiet);
-    const rc = Object.keys(rn.credentials || {});
     const lc = ln.credentials || {};
-    for (const t of rc) if (!lc[t]) add(`node "${rn.name}"`, `no ${t} credential on live`);
+    for (const [t, c] of Object.entries(rn.credentials || {})) {
+      if (!lc[t]) add(`node "${rn.name}"`, `no ${t} credential on live`);
+      else if (bound && c.id !== lc[t].id) add(`node "${rn.name}"`, `${t} credential "${c.name}" | live "${lc[t].name}"`);
+    }
   }
   const re = edges(repo);
   const le = edges(renamed);
@@ -170,25 +203,60 @@ function compare(repo, live) {
   const found = [];
   const { errorWorkflow: _r, ...rs } = repo.settings || {};
   const { errorWorkflow: _l, ...ls } = live.settings || {};
-  diff(rs, ls, 'settings', found, unrename);
+  diff(rs, ls, 'settings', found, { unrename, kind: 'settings' });
   for (const d of found) add('settings', `${d.at}: ${d.what}`, d.quiet);
   return out;
 }
 
-// What a live copy must never be, whatever the repo says. The error handler itself stays unbound.
+// A value the registry row says live holds instead of the repo's: `Node › path = value`, or
+// `path = value` on the workflow itself. The value is JSON, or else a plain string.
+function declared(wf, row) {
+  const out = structuredClone(wf);
+  for (const d of row.live || []) {
+    const m = /^(?:(.+?)\s*›\s*)?([\w.]+)\s*=\s*(.*)$/.exec(d);
+    if (!m) throw new Error(`registry: cannot read live value "${d}"`);
+    const [, node, at, raw] = m;
+    let target = out;
+    if (node) target = out.nodes.find((n) => n.name === node);
+    if (!target) throw new Error(`registry: live value names no node "${node}"`);
+    let value;
+    try { value = JSON.parse(raw); } catch { value = raw; }
+    const keys = at.split('.');
+    const last = keys.pop();
+    for (const k of keys) target = target[k] ??= {};
+    target[last] = value;
+  }
+  return out;
+}
+
+// What a repo file must carry so that sending it keeps live bound to the error handler.
+function repoHygiene(row, repo) {
+  const isHandler = repo.nodes.some((n) => n.type === 'n8n-nodes-base.errorTrigger');
+  if (isHandler || row.unbound || repo.settings?.errorWorkflow) return [];
+  return [{ cls: 'repo', what: 'no settings.errorWorkflow (YOUR_ERROR_WORKFLOW_ID): a push would unbind live', quiet: false }];
+}
+
+// What a live copy must never be, whatever the repo says. The error handler itself stays unbound,
+// and so does a row marked `unbound`.
 function hygiene(row, live) {
   const out = [];
   const add = (what) => out.push({ cls: 'live', what, quiet: false });
   const isHandler = live.nodes.some((n) => n.type === 'n8n-nodes-base.errorTrigger');
   if (live.activeVersionId && live.versionId !== live.activeVersionId) add('unpublished draft: the editor holds changes that are not live');
-  if (!live.settings?.errorWorkflow && !isHandler) add('no errorWorkflow');
+  if (!live.settings?.errorWorkflow && !isHandler && !row.unbound) add('no errorWorkflow');
   if (row.active && !live.active) add('inactive, the registry says it must be active');
   for (const n of live.nodes) {
     if (n.type === STICKY || n.disabled) continue;
+    // n8n refuses to run a mapped Sheets write whose column schema was never loaded.
+    const cols = n.parameters?.columns;
+    if (n.type === SHEETS && cols?.mappingMode === 'defineBelow' && !cols.schema?.length) {
+      add(`node "${n.name}" maps columns with no column schema: n8n refuses it at run time`);
+    }
     // A token in a code comment labels the value beside it; `://` is a URL, not a comment.
     const code = (s) => s.replace(/(^|[^:\\])\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '$1');
     const hits = new Set(JSON.stringify([eachString(n.parameters, code), n.credentials]).match(UNFILLED) || []);
-    if (hits.size) add(`node "${n.name}" holds placeholder ${[...hits].join(', ')}`);
+    if (hits.size && !row.template) add(`node "${n.name}" holds placeholder ${[...hits].join(', ')}`);
+    if (row.template && live.active) add('a template is active: its placeholders run');
     // Only the owner reaches a workflow: a bot's name or a URL is no secret.
     const p = n.parameters || {};
     if (n.type === TELEGRAM && (!(p.additionalFields?.userIds || p.additionalFields?.chatIds) || n.typeVersion < 1.4)) {
@@ -196,6 +264,31 @@ function hygiene(row, live) {
     }
     const open = (p.authentication ?? 'none') === 'none' && (DOORS.has(n.type) || (n.type === CHAT && p.public));
     if (open && !row.public?.includes(n.name)) add(`node "${n.name}" is open to anyone with its URL`);
+    for (const op of filterOperators(p)) {
+      if (!FILTER_OPS[op.type]?.has(op.operation) && !FILTER_ANY.has(op.operation)) {
+        add(`node "${n.name}" tests ${op.type} "${op.operation}", an operation n8n does not know: it is always false`);
+      }
+    }
+  }
+  return out;
+}
+
+// The condition operations of n8n's filter (IF v2+, Switch v3+, Filter). An unknown one evaluates to
+// false without an error: menu-handler's `isNotEmpty` sent every AI-routed agent to the wrong branch.
+const FILTER_ANY = new Set(['exists', 'notExists', 'empty', 'notEmpty']);
+const FILTER_OPS = Object.fromEntries(Object.entries({
+  string: 'equals notEquals contains notContains startsWith notStartsWith endsWith notEndsWith regex notRegex',
+  number: 'equals notEquals gt lt gte lte',
+  dateTime: 'equals notEquals after before afterOrEquals beforeOrEquals',
+  boolean: 'true false equals notEquals',
+  array: 'contains notContains lengthEquals lengthNotEquals lengthGt lengthLt lengthGte lengthLte',
+  object: '',
+}).map(([t, ops]) => [t, new Set(ops.split(' ').filter(Boolean))]));
+function filterOperators(v, out = []) {
+  if (Array.isArray(v)) v.forEach((x) => filterOperators(x, out));
+  else if (v && typeof v === 'object') {
+    if (typeof v.operator?.type === 'string' && typeof v.operator?.operation === 'string') out.push(v.operator);
+    Object.values(v).forEach((x) => filterOperators(x, out));
   }
   return out;
 }
@@ -211,15 +304,21 @@ function registry() {
     // A copy edited live from a base file (an eval-harness per prompt) is known, never compared.
     const copy = /not compared/i.test(rest);
     // An entry point that is public by design (a site beacon, a public sign-up form): public: `Node`, `Node`.
-    const pub = /public:\s*((?:`[^`]+`[\s,]*)+)/i.exec(rest);
-    const open = pub ? [...pub[1].matchAll(/`([^`]+)`/g)].map((x) => x[1]) : [];
+    // Values live holds instead of the repo's: live: `Node › path = value`, ….
+    const listed = (label) => {
+      const m = new RegExp(`${label}:\\s*((?:\`[^\`]+\`[\\s,]*)+)`, 'i').exec(rest);
+      return m ? [...m[1].matchAll(/`([^`]+)`/g)].map((x) => x[1]) : [];
+    };
+    const unbound = /\bunbound\b/.test(rest);
+    // A base other copies are duplicated from on the instance: never activated, its placeholders stay.
+    const template = /\btemplate:/.test(rest);
     if (rows.has(key)) rows.get(key).active ||= active;
-    else rows.set(key, { id, name, file, active, copy, public: open });
+    else rows.set(key, { id, name, file, active, copy, unbound, template, public: listed('public'), live: listed('live') });
   }
   return [...rows.values()];
 }
 
-function api() {
+function access() {
   let url = process.env.N8N_API_URL;
   let key = process.env.N8N_API_KEY;
   const envFile = path.join(ROOT, '.claude', 'n8n-api.env');
@@ -231,7 +330,11 @@ function api() {
     }
   }
   if (!url || !key) throw new Error('no API access: set N8N_API_URL and N8N_API_KEY, or fill .claude/n8n-api.env');
-  const base = url.replace(/\/$/, '') + '/api/v1';
+  return { url: url.replace(/\/$/, '') + '/api/v1', key };
+}
+
+function api() {
+  const { url: base, key } = access();
   return async (p) => {
     const r = await fetch(base + p, { headers: { 'X-N8N-API-KEY': key } });
     if (r.status === 404) return null;
@@ -257,21 +360,36 @@ function print(label, items) {
 const repoPath = (t) => (fs.existsSync(path.resolve(t)) ? path.resolve(t) : path.join(N8N, t));
 const localCopy = (file) => file.replace(/(\.n8n)?\.json$/, '.local.n8n.json');
 
+// Every registry row and live copy compared, as main() prints them.
+function check(row, repo, live) {
+  const want = declared(repo, row);
+  const items = [...hygiene(row, live), ...repoHygiene(row, repo), ...compare(want, live)];
+  if (want.name && want.name !== live.name) items.push({ cls: 'name', what: `repo "${want.name}" | live "${live.name}"`, quiet: false });
+  return items;
+}
+
+async function pages(get, what) {
+  const list = [];
+  for (let cursor = ''; ;) {
+    const page = await get(`/${what}?limit=250${cursor ? `&cursor=${cursor}` : ''}`);
+    list.push(...page.data);
+    if (!(cursor = page.nextCursor)) break;
+  }
+  return list;
+}
+
 async function main() {
   if (liveFile) {
     const file = repoPath(targets[0] || '');
     const repo = JSON.parse(fs.readFileSync(file, 'utf8'));
     const live = JSON.parse(fs.readFileSync(liveFile, 'utf8'));
-    process.exitCode = print(`${path.relative(N8N, file)} vs ${liveFile}`, [...hygiene({}, live), ...compare(repo, live)]) ? 1 : 0;
+    const rows = registry().filter((r) => path.join(N8N, r.file) === file);
+    const row = rows.find((r) => r.id === live.id) || (rows.length === 1 ? rows[0] : {});
+    process.exitCode = print(`${path.relative(N8N, file)} vs ${liveFile}`, check(row, repo, live)) ? 1 : 0;
     return;
   }
   const get = api();
-  const list = [];
-  for (let cursor = ''; ;) {
-    const page = await get(`/workflows?limit=250${cursor ? `&cursor=${cursor}` : ''}`);
-    list.push(...page.data);
-    if (!(cursor = page.nextCursor)) break;
-  }
+  const list = await pages(get, 'workflows');
   const rows = registry().filter((r) => !targets.length
     || targets.some((t) => t === r.id || path.resolve(repoPath(t)) === path.join(N8N, r.file)));
   let drift = false;
@@ -279,6 +397,12 @@ async function main() {
   let undeployed = 0;
   const copies = rows.filter((r) => r.copy).length;
   const bots = new Map();
+  // A copy edited live is never compared with its base, but it is still held to hygiene.
+  for (const row of rows.filter((r) => r.copy && r.id)) {
+    const live = await get(`/workflows/${row.id}`);
+    const items = live ? hygiene(row, live) : [{ cls: 'registry', what: 'live id not found' }];
+    if (items.length) drift = print(`${row.name}  ${row.id}  (copy)`, items) || drift;
+  }
   for (const row of rows.filter((r) => !r.copy)) {
     const file = path.join(N8N, row.file);
     const label = `${row.name}  ${row.id || '-'}  ${row.file}`;
@@ -296,11 +420,10 @@ async function main() {
       const bot = Object.values(n.credentials || {})[0];
       if (bot) bots.set(bot.id, { name: bot.name, in: [...(bots.get(bot.id)?.in || []), live.name] });
     }
-    const items = [...hygiene(row, live), ...compare(repo, live)];
-    if (repo.name && repo.name !== live.name) items.push({ cls: 'name', what: `repo "${repo.name}" | live "${live.name}"`, quiet: false });
+    const items = check(row, repo, live);
     const local = localCopy(file);
     if (fs.existsSync(local)) {
-      const n = compare(JSON.parse(fs.readFileSync(local, 'utf8')), live).filter((i) => !i.quiet).length;
+      const n = compare(JSON.parse(fs.readFileSync(local, 'utf8')), live, { bound: true }).filter((i) => !i.quiet).length;
       if (n) items.push({ cls: 'local copy', what: `${path.relative(N8N, local)} differs from live in ${n} place(s)`, quiet: false });
     }
     const drifted = print(label, items);
@@ -320,4 +443,7 @@ async function main() {
   process.exitCode = drift ? 1 : 0;
 }
 
-main().catch((e) => { console.error(e.message); process.exitCode = 2; });
+module.exports = { N8N, UNFILLED, PLACEHOLDER, PLACEHOLDERS, WHOLE, esc, refQuotes, same, registry, access, api, pages,
+  align, compare, check, declared, hygiene, repoHygiene, print, repoPath, localCopy };
+
+if (require.main === module) main().catch((e) => { console.error(e.message); process.exitCode = 2; });

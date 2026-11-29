@@ -72,7 +72,7 @@ START: Manual Trigger → Get Rows in Sheet / When Executed by Another Workflow
                       │
                       └─ FALSE:
                          ├→ Generate Schema with LLM
-                         │     ├─ Schema LLM (Groq)
+                         │     ├─ Schema LLM
                          │     └─ Schema Output Parser
                          └→ Create and Write Schema Sheet (Sheets batchUpdate API)
                               └→ Build Output Schema (uses Generate Schema with LLM data)
@@ -82,10 +82,7 @@ START: Manual Trigger → Get Rows in Sheet / When Executed by Another Workflow
                           │     └→ Extract Data from String (LLM chain) → Loop Over Batches
                           │           ├─ LLM Processor
                           │           ├─ Dynamic Output Parser
-                          │           └─ error output → Check Fill Rate Limit (../../shared/llm-rate-limit.json)
-                          │                 → Route Fill Rate Limit: retry → Extract Data from String,
-                          │                   stop → Return Fill Stopped (ends the run, nothing written),
-                          │                   other → Loop Over Batches (the row gets extraction_error)
+                          │           └─ error output → Loop Over Batches (the row gets extraction_error)
                           │
                           └→ Loop Over Batches done → Merge Outputs
                                │
@@ -105,7 +102,7 @@ START: Manual Trigger → Get Rows in Sheet / When Executed by Another Workflow
 
 ### 1. Schema Generation (first run only)
 - **Node**: Generate Schema with LLM
-- **Model**: Groq LLM (configurable)
+- **Model**: LLM (configurable)
 - **Input**: Column names from data sheet
 - **Output**: JSON array with ColumnName, Type, Description, Classes
 - **Purpose**: Intelligently infer schema from column names
@@ -115,9 +112,8 @@ START: Manual Trigger → Get Rows in Sheet / When Executed by Another Workflow
 - **Model**: LLM (configurable)
 - **Input**: Raw text + dynamic JSON schema, one call per schema batch
 - **Output**: Structured data matching schema + confidence scores
-- **Purpose**: Extract values from unstructured text. A 429 asks `llm-rate-limit`: a per-minute
-  limit waits and sends the same batch again; a per-day limit returns `{status: 'stopped',
-  rate_limit}` before any write, so a caller can hold its item back and rerun it later
+- **Purpose**: Extract values from unstructured text. A call that still fails after its retry
+  leaves its batch unfilled and names the error in `extraction_error`
 
 ## Node Details
 
@@ -137,10 +133,7 @@ START: Manual Trigger → Get Rows in Sheet / When Executed by Another Workflow
 | 12 | Build Output Schema | code | Build JSON schema with depth-based field filtering via DEPTH_MAP; at most `batch_size` fields per LLM call, split evenly; the match column, the text column and every `known_values` key are never sent to the LLM; row_id from match_column → match_value → email; `row_key` groups one row's batches. A row with nothing left to extract (or empty text) becomes one `direct` item |
 | 12a | Loop Over Batches | splitInBatches | One batch per pass; its done output hands every result, in order, to Merge Outputs |
 | 12b | If LLM Needed | if | `direct` items skip the LLM and go straight back to the loop |
-| 13 | Extract Data from String | chainLlm | LLM extraction, one item per row × column batch. `retryOnFail` (2 tries), then `onError: continueErrorOutput` to Check Fill Rate Limit |
-| 13a | Check Fill Rate Limit | executeWorkflow | Calls `llm-rate-limit` with the error, the model and the batch |
-| 13b | Route Fill Rate Limit | switch | retry → Extract Data from String; stop → Return Fill Stopped; other → the loop, so the batch counts as failed (`extraction_error`) |
-| 13c | Return Fill Stopped | set | `{status: 'stopped', rate_limit}`: the run's last node, so the caller reads it |
+| 13 | Extract Data from String | chainLlm | LLM extraction, one item per row × column batch. `retryOnFail` (2 tries), then `onError: continueErrorOutput` back to the loop, so the batch counts as failed (`extraction_error`) |
 | 14 | LLM Processor | lmChat | Extraction model |
 | 15 | Dynamic Output Parser | outputParser | Schema from `$json.schema`, autoFix on |
 | 16 | Merge Outputs | code | Merge batch outputs per `row_key`; failed batches → `extraction_error`; `known_values` win over LLM values; empty values are dropped |
@@ -157,7 +150,7 @@ START: Manual Trigger → Get Rows in Sheet / When Executed by Another Workflow
 - Edit schema sheet to customize extraction (types, descriptions, enum values)
 - `batch_size` = data fields per LLM call (default 10). 13 fields at 10 become 7 + 6, not 10 + 3
 - **Every call repeats the prompt and the whole text.** The number of calls, not the field count, is what hits a tokens-per-minute limit. Keep calls few
-- **Rate limiting**: per-minute 429s are waited out in the flow (`llm-rate-limit`); a per-day one stops the run before any write. `Generate Schema with LLM` is not covered (it runs once per sheet)
+- **Rate limits**: nothing waits in the flow. A 429 that outlasts the node's retry is a failed batch (`extraction_error`)
 - **Apps Script handles both writing and folder creation** - no triggers needed (CRM mode)
 
 ### Update-or-Append Logic (Merge Outputs + Write Extracted Row)
@@ -213,9 +206,9 @@ Depth 1 is automated mail (notifications, receipts, alerts): by the classifier's
 
 ### llm-extract-rate-limited (building block, spec, not built yet)
 
-> **Superseded for 429s in normal runs:** Extract Data from String now waits out per-minute limits
-> itself through `../shared/llm-rate-limit.json` (one batch per pass). What is left here is paced
-> bulk extraction for a free tier, which nothing builds yet.
+> **Normal runs need none of this:** on this instance the text LLMs run on paid credit, and a batch
+> that fails is reported in `extraction_error`. What is left here is paced bulk extraction for a
+> free tier, which nothing builds yet.
 
 A paced version of **Extract Data from String**: `llm_rate_limit` calls, then a pause of
 `llm_rate_delay` seconds, repeated. Two uses:
@@ -380,7 +373,7 @@ Write Extracted Row (Google Sheets: append or update on source_file)
 | `file_exclude` | *(empty)* | Comma-separated filenames to skip (applied after include filter) |
 | `file_limit` | `null` | `null` = no limit; set to a number (e.g. `5`) to cap files processed |
 | `match_column` | `source_file` | For extraction row grouping |
-| `batch_size` | `7` | Fields per LLM extraction call |
+| `batch_size` | `10` | Fields per LLM extraction call |
 | `schema_sheet_name` | `Description_hig7f6` | Schema sheet (auto-created on first run) |
 | `rate_limit_wait_seconds` | `0` | Delay between files (passed by error handler on retry) |
 

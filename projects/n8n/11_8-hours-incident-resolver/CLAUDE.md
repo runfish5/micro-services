@@ -13,7 +13,7 @@ Every 8 Hours → Read FailedItems → Prepare Items → Loop Over Items
 **Per item in loop:**
 ```
 retry_count < 3?
-├─ YES → Calculate Delay → Wait → Execute Retry via API → (poll only if unfinished) → If Success?
+├─ YES → Wait (60 s, none before the first) → Execute Retry via API → (poll only if unfinished) → If Success?
 │                                                              ├─ YES → Archive → Delete → Loop
 │                                                              └─ NO  → Update retry_count → Loop
 └─ NO  → Mark Escalated → Update Sheet → Telegram Alert → Loop

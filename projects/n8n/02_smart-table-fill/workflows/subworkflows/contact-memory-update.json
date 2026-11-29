@@ -215,7 +215,7 @@
         "model": "openai/gpt-oss-120b",
         "options": {}
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
         4976,
@@ -224,9 +224,9 @@
       "id": "1c4f8460-ddde-4efd-9043-a0953805e480",
       "name": "Profile LLM",
       "credentials": {
-        "groqApi": {
-          "id": "CREDENTIAL_ID_GROQ",
-          "name": "Groq API"
+        "openRouterApi": {
+          "id": "CREDENTIAL_ID_OPENROUTER",
+          "name": "OpenRouter account"
         }
       }
     },
@@ -243,102 +243,7 @@
         3072
       ],
       "id": "ee9a06ed-a862-4ee0-bc30-dd57e92f8088",
-      "name": "LLM: Update Profile",
-      "onError": "continueErrorOutput"
-    },
-    {
-      "id": "c4a7e1b2-9d3f-4e6a-8b1c-2f5d7a9e0b13",
-      "name": "Check Profile Rate Limit",
-      "notesInFlow": false,
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
-      "position": [
-        5200,
-        3264
-      ],
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "ZApb5gbnxdZaUR5S"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "error": "={{ $json.error }}",
-            "model": "={{ $('Profile LLM').params.model }}",
-            "attempt": "={{ $runIndex }}",
-            "item": "={{ $('Prep LLM Input').first().json }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            { "id": "error", "displayName": "error", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
-            { "id": "model", "displayName": "model", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
-            { "id": "attempt", "displayName": "attempt", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "number", "removed": false },
-            { "id": "item", "displayName": "item", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object", "removed": false }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      }
-    },
-    {
-      "id": "d5b8f2c3-0e4a-4f7b-9c2d-3a6e8b0f1c24",
-      "name": "Route Profile Rate Limit",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        5424,
-        3264
-      ],
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "outputKey": "retry",
-              "renameOutput": true,
-              "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
-                "conditions": [
-                  { "id": "487bd94c-c97d-c1e1-873d-278d19247091", "leftValue": "={{ $json.rate_limit.action }}", "rightValue": "retry", "operator": { "type": "string", "operation": "equals" } }
-                ],
-                "combinator": "and"
-              }
-            },
-            {
-              "outputKey": "stop",
-              "renameOutput": true,
-              "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
-                "conditions": [
-                  { "id": "de70cd1f-9a3a-d687-2e38-bdc7c6672f44", "leftValue": "={{ $json.rate_limit.action }}", "rightValue": "stop", "operator": { "type": "string", "operation": "equals" } }
-                ],
-                "combinator": "and"
-              }
-            }
-          ]
-        },
-        "options": {
-          "fallbackOutput": "extra",
-          "renameFallbackOutput": "other"
-        }
-      }
-    },
-    {
-      "id": "e6c9a3d4-1f5b-4a8c-8d3e-4b7f9c1a2d35",
-      "name": "Fail With Profile LLM Error",
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [
-        5648,
-        3360
-      ],
-      "parameters": {
-        "errorMessage": "={{ $json.rate_limit.message }}"
-      }
+      "name": "LLM: Update Profile"
     },
     {
       "parameters": {
@@ -529,49 +434,6 @@
             "type": "main",
             "index": 0
           }
-        ],
-        [
-          {
-            "node": "Check Profile Rate Limit",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Check Profile Rate Limit": {
-      "main": [
-        [
-          {
-            "node": "Route Profile Rate Limit",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Route Profile Rate Limit": {
-      "main": [
-        [
-          {
-            "node": "LLM: Update Profile",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Fail With Profile LLM Error",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Fail With Profile LLM Error",
-            "type": "main",
-            "index": 0
-          }
         ]
       ]
     },
@@ -599,6 +461,11 @@
     }
   },
   "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
+  },
   "meta": {
     "instanceId": "09a80676641fdc883fcaa67648f06322bebbd00adb281b1cf481107091bcc026"
   }

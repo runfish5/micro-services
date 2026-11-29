@@ -164,8 +164,8 @@ A `Plugins` Code node, single source of truth:
 
 ```js
 return [
-  { json: { key: 'commitments', order: 20, workflowId: 'ID_COMMITMENTS_DIGEST', enabled: true } },
-  { json: { key: 'site',        order: 40, workflowId: 'ID_VISITS_DIGEST',      enabled: true } },
+  { json: { key: 'commitments', order: 20, workflowId: 'YOUR_COMMITMENTS_WORKFLOW_ID', enabled: true } },
+  { json: { key: 'site',        order: 40, workflowId: 'YOUR_BOT_DETECTOR_WORKFLOW_ID', enabled: true } },
 ];
 ```
 

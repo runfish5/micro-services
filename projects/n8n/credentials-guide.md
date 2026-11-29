@@ -20,8 +20,9 @@ Free tier API for image/PDF reading (OCR, vision).
 
 ### OpenRouter
 
-One key for many models, free ones included. The template workflows (smart-folder2table,
-any-file2json-converter) ship with it so the model is your choice.
+One key for many models, free ones included. The text LLM nodes ship with it (the inbox organizer,
+smart-table-fill, smart-folder2table, any-file2json-converter, the steward's router), so the model
+is your choice.
 
 - Get API key at [openrouter.ai/keys](https://openrouter.ai/keys)
 - n8n: Credentials → Add → OpenRouter

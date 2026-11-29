@@ -91,7 +91,7 @@
             {
               "id": "fp-batch-size",
               "name": "batch_size",
-              "value": "={{ $json.batch_size || 7 }}",
+              "value": "={{ $json.batch_size || 10 }}",
               "type": "number"
             },
             {
@@ -191,7 +191,7 @@
     },
     {
       "parameters": {
-        "model": "openrouter/free",
+        "model": "openai/gpt-oss-120b",
         "options": {}
       },
       "id": "e652c6b0-f480-429a-b9bd-0b668e730935",
@@ -918,6 +918,10 @@
     }
   },
   "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
+  },
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "09a80676641fdc883fcaa67648f06322bebbd00adb281b1cf481107091bcc026"

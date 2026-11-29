@@ -50,8 +50,6 @@ callers that do not check `status` (`04` would have filed the error text as a do
   `svg` and rule 5 accepts it: the image branch (`Convert Image Format`) cannot decode SVG. The
   condition looks odd; do not tidy it out. General rule: route by what a branch can do, not by
   what the MIME label says.
-- **`anything converter`** on the instance is an active, uncalled duplicate of this workflow.
-  Only this one is called; the duplicate should be deleted.
 
 ## Called By
 

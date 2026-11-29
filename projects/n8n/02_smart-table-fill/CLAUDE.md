@@ -12,7 +12,7 @@ n8n workflow that extracts structured data from unstructured text using LLM and 
 2. Checks if schema sheet (`Description_hig7f6`) exists
 3. If not: creates it via Sheets API, uses LLM to generate Type/Description/Classes for each column
 4. Generates JSON schema dynamically from schema sheet
-5. Uses LLM (Groq) to extract structured data from raw text input
+5. Uses an LLM to extract structured data from raw text input
 6. Updates matching row in data sheet with extracted fields
 
 ## Where Information Lives

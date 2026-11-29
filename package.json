@@ -9,7 +9,8 @@
     "wf:from-ts": "node scripts/n8n-sdk.js from-ts",
     "wf:template-check": "node scripts/n8n-template.js check",
     "wf:template-rename": "node scripts/n8n-template.js rename",
-    "wf:parity": "node scripts/n8n-parity.js"
+    "wf:parity": "node scripts/n8n-parity.js",
+    "wf:push": "node scripts/n8n-push.js"
   },
   "engines": {
     "node": ">=18"

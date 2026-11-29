@@ -22,10 +22,10 @@ logs to Google Sheets, and sends Telegram alerts.
 | started_at | status | retry_count | error_type | severity |
 |------------|--------|-------------|------------|----------|
 
-| is_retryable | suggested_action | retry_input | retry_params |
-|--------------|------------------|-------------|--------------|
+| is_retryable | suggested_action | retry_input | fingerprint | error_signature |
+|--------------|------------------|-------------|-------------|-----------------|
 
-(single header row with all 18 columns)
+(single header row with all 20 columns)
 
 ---
 

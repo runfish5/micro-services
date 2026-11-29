@@ -110,20 +110,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Calculate Retry Delay based on expected Groq requests\n// Groq has 5 req/min limit - this is the bottleneck\n// Google calls happen in parallel with separate limit, so we ignore them\n\n// Parse LLM cost estimate from JSON column\nconst llmCost = JSON.parse($json.retry_params || '{}');\nconst expectedGroq = Number(llmCost.groq) || 3;\nconst GROQ_REQUESTS_PER_MINUTE = 5;\n\n// Time needed for Groq calls + 20% safety margin\n// Formula: (expected_calls / rate_limit) * 60 seconds * 1.2 safety\nconst delaySeconds = Math.max(60, Math.round((expectedGroq / GROQ_REQUESTS_PER_MINUTE) * 60 * 1.2));\n\nreturn [{\n  json: {\n    ...$json,\n    delay_seconds: delaySeconds\n  }\n}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        9392,
-        1824
-      ],
-      "id": "a1b57935-45b2-4efa-9d04-e4edb4eb286a",
-      "name": "Calculate Retry Delay"
-    },
-    {
-      "parameters": {
-        "amount": "={{ $('Loop Over Items').context['currentRunIndex'] === 0 ? 0 : $json.delay_seconds }}"
+        "amount": "={{ $('Loop Over Items').context['currentRunIndex'] === 0 ? 0 : 60 }}"
       },
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -305,7 +292,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Prepare Archive Record for All-Time Logs\nconst item = $json;\nconst errorTimestamp = new Date(item.timestamp);\nconst resolvedTimestamp = new Date(item.last_retry_at);\nconst timeDiffMs = resolvedTimestamp - errorTimestamp;\nconst timeToResolutionHours = Math.round((timeDiffMs / (1000 * 60 * 60)) * 100) / 100;\n\nreturn [{\n  json: {\n    archived_at: new Date().toISOString(),\n    timestamp: item.timestamp,\n    workflow_id: item.workflow_id,\n    workflow_name: item.workflow_name,\n    execution_id: item.execution_id,\n    failed_node: item.failed_node,\n    error_type: item.error_type,\n    error_message: item.error_message,\n    severity: item.severity,\n    retry_count: item.retry_count,\n    new_execution_id: item.new_execution_id,\n    resolved_at: item.last_retry_at,\n    time_to_resolution_hours: timeToResolutionHours,\n    retry_params: item.retry_params,\n    // Row index for reliable delete (assigned at fetch time)\n    _rowIndex: item._rowIndex\n  }\n}];"
+        "jsCode": "// Prepare Archive Record for All-Time Logs\nconst item = $json;\nconst errorTimestamp = new Date(item.timestamp);\nconst resolvedTimestamp = new Date(item.last_retry_at);\nconst timeDiffMs = resolvedTimestamp - errorTimestamp;\nconst timeToResolutionHours = Math.round((timeDiffMs / (1000 * 60 * 60)) * 100) / 100;\n\nreturn [{\n  json: {\n    archived_at: new Date().toISOString(),\n    timestamp: item.timestamp,\n    workflow_id: item.workflow_id,\n    workflow_name: item.workflow_name,\n    execution_id: item.execution_id,\n    failed_node: item.failed_node,\n    error_type: item.error_type,\n    error_message: item.error_message,\n    severity: item.severity,\n    retry_count: item.retry_count,\n    new_execution_id: item.new_execution_id,\n    resolved_at: item.last_retry_at,\n    time_to_resolution_hours: timeToResolutionHours,\n    // Row index for reliable delete (assigned at fetch time)\n    _rowIndex: item._rowIndex\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -582,7 +569,7 @@
     },
     {
       "parameters": {
-        "content": "### Retry Path\nretry_count < 3\n→ Calculate Delay (based on Groq calls)\n→ Wait (dynamic, 60-187s)\n→ Execute Retry via API\n→ Extract ID (the retry's own status)\n→ Polling Loop only if unfinished (see Polling Note)",
+        "content": "### Retry Path\nretry_count < 3\n→ Wait (60 s, none before the first retry)\n→ Execute Retry via API\n→ Extract ID (the retry's own status)\n→ Polling Loop only if unfinished (see Polling Note)",
         "height": 208,
         "width": 424
       },
@@ -676,7 +663,7 @@
       "main": [
         [
           {
-            "node": "Calculate Retry Delay",
+            "node": "Wait Before Retry",
             "type": "main",
             "index": 0
           }
@@ -684,17 +671,6 @@
         [
           {
             "node": "Mark Escalated",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Calculate Retry Delay": {
-      "main": [
-        [
-          {
-            "node": "Wait Before Retry",
             "type": "main",
             "index": 0
           }

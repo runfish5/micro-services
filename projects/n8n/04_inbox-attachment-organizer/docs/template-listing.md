@@ -29,7 +29,7 @@ Files the invoices and receipts that arrive by email. An LLM classifies every em
 
 ## Setup
 
-- Import and publish the five subworkflows: any-file2json-converter, gdrive-recursion, llm-rate-limit, record-search and smart-CRM-fill. Select each one in the node that calls it.
+- Import and publish the four subworkflows: any-file2json-converter, gdrive-recursion, record-search and smart-CRM-fill. Select each one in the node that calls it.
 - Connect one Google OAuth credential (Gmail, Drive, Sheets) and an LLM credential.
 - Create the Gmail labels `inProgress`, `n8n` and `gdr`, then enter the `inProgress` label ID and your name in Set Run Config.
 - Create the `Billing_Ledger` and `PathToIDLookup` sheets (header rows are in the setup guide) and set your `/Accounting` folder ID in Find or Create Drive Folder.

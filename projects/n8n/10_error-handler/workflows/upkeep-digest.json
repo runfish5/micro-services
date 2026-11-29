@@ -19,12 +19,14 @@
         "documentId": {
           "__rl": true,
           "value": "YOUR_FAILEDITEMS_SHEET_ID",
-          "mode": "id"
+          "mode": "list",
+          "cachedResultName": "8-hour Retries"
         },
         "sheetName": {
           "__rl": true,
-          "value": "FailedItems",
-          "mode": "name"
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "FailedItems"
         },
         "options": {}
       },

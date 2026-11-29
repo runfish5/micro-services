@@ -72,7 +72,7 @@
     },
     {
       "parameters": {
-        "model": "openrouter/free",
+        "model": "openai/gpt-oss-120b",
         "options": {}
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
@@ -86,7 +86,7 @@
       "credentials": {
         "openRouterApi": {
           "id": "CREDENTIAL_ID_OPENROUTER",
-          "name": "Text LLM credential"
+          "name": "OpenRouter account"
         }
       }
     },
@@ -567,20 +567,20 @@
     },
     {
       "parameters": {
-        "model": "openrouter/free",
+        "modelName": "models/gemini-3-flash-preview",
         "options": {}
       },
       "id": "e23fb0ad-c743-4e0a-9cf4-fba0736730a7",
       "name": "Vision LLM",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "position": [
         1072,
         432
       ],
       "typeVersion": 1,
       "credentials": {
-        "openRouterApi": {
-          "id": "CREDENTIAL_ID_OPENROUTER",
+        "googlePalmApi": {
+          "id": "CREDENTIAL_ID_GEMINI",
           "name": "Vision LLM credential"
         }
       }
@@ -939,8 +939,8 @@
       "id": "dce0dc20-0080-4d97-b8b9-1734932c03ad",
       "name": "Read Quota Error",
       "credentials": {
-        "openRouterApi": {
-          "id": "CREDENTIAL_ID_OPENROUTER",
+        "googlePalmApi": {
+          "id": "CREDENTIAL_ID_GEMINI",
           "name": "Vision LLM credential"
         }
       },
@@ -1750,6 +1750,11 @@
     }
   },
   "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
+  },
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "09a80676641fdc883fcaa67648f06322bebbd00adb281b1cf481107091bcc026"

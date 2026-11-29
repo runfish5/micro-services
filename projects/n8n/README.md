@@ -155,7 +155,7 @@ Extract structured data from unstructured text into any Google Sheets table — 
 | | [18_account-trail](18_account-trail) | What each app account did, told by the app |
 | | [19_records-store](19_records-store) | One keep/read/drop store: Google Sheets or your own server |
 | | [20_bot-detector](20_bot-detector) | Bot, human or unsure per website visitor per day |
-| | [shared](shared) | Workflows several projects call: gdrive-recursion, llm-rate-limit, signup-intake |
+| | [shared](shared) | Workflows several projects call: gdrive-recursion, signup-intake |
 
 ---
 

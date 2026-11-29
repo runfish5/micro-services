@@ -259,7 +259,7 @@
         "operation": "addLabels",
         "messageId": "={{ $('Get Email With Attachments').item.json.id }}",
         "labelIds": [
-          "Label_83"
+          "YOUR_GDR_LABEL_ID"
         ]
       },
       "id": "e08816fd-2e5f-43c6-a85c-5db8a6522631",
@@ -355,7 +355,7 @@
             { "id": "before", "displayName": "before", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false }
           ],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
         "options": {
           "waitForSubWorkflow": false
@@ -742,7 +742,7 @@
         "operation": "addLabels",
         "messageId": "={{ $('Get Email With Attachments').item.json.id }}",
         "labelIds": [
-          "Label_82"
+          "YOUR_N8N_LABEL_ID"
         ]
       },
       "id": "8aaa3cbd-7e09-43af-8e5c-e89ea2c3a95d",
@@ -768,7 +768,7 @@
           "temperature": 0
         }
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
         1360,
@@ -777,9 +777,9 @@
       "id": "e136c3e3-12d3-488f-b615-dda01e459ef5",
       "name": "Classifier LLM",
       "credentials": {
-        "groqApi": {
-          "id": "CREDENTIAL_ID_LLM",
-          "name": "Groq 260203"
+        "openRouterApi": {
+          "id": "CREDENTIAL_ID_OPENROUTER",
+          "name": "OpenRouter account"
         }
       }
     },
@@ -823,7 +823,7 @@
     },
     {
       "parameters": {
-        "content": "## Classify the email\nAn LLM sorts every email into financial, actionable, informational or other; financial emails go on to extraction. A rate limit (429) asks **llm-rate-limit**: per minute waits and asks again, per day holds the email back, anything else fails the run.",
+        "content": "## Classify the email\nAn LLM sorts every email into financial, actionable, informational or other; financial emails go on to extraction. A failed call (a 429 included) fails the run, and the 8-hour resolver retries it.",
         "height": 544,
         "width": 752,
         "color": 7
@@ -952,7 +952,7 @@
         "model": "openai/gpt-oss-120b",
         "options": {}
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
         1808,
@@ -961,9 +961,9 @@
       "id": "58ee3305-5296-4eac-b50a-d21df0e46770",
       "name": "Extractor LLM",
       "credentials": {
-        "groqApi": {
-          "id": "CREDENTIAL_ID_LLM",
-          "name": "Groq 260203"
+        "openRouterApi": {
+          "id": "CREDENTIAL_ID_OPENROUTER",
+          "name": "OpenRouter account"
         }
       }
     },
@@ -1073,7 +1073,7 @@
     },
     {
       "parameters": {
-        "content": "## File invoice emails to Google Drive and Google Sheets\n\n### How it works\n1. The workflow picks up each new email, skips promotions and tags it `inProgress`.\n2. It converts every attachment to text with the any-file2json-converter subworkflow.\n3. An LLM classifies the email as financial, actionable, informational or other.\n4. For a financial email, a second LLM extracts the invoice data from each document.\n5. It files the document to a dated Drive folder such as `Accounting/2026/05_May/Expense/` and writes one row per invoice to `Billing_Ledger`.\n6. An actionable email needing a reply soon goes to Telegram at once.\n7. It sends a Telegram report and tags the email `n8n`, so an email left on `inProgress` marks a failed run.\n\n### Setup steps\n- [ ] Import and publish the subworkflows any-file2json-converter, gdrive-recursion, llm-rate-limit, record-search and smart-CRM-fill, then select each one in the node that calls it\n- [ ] Connect Google OAuth (Gmail, Drive, Sheets) and your LLM credential\n- [ ] Create the Gmail labels `inProgress`, `n8n` and `gdr`. In **Set Run Config** set `label_ID` to the ID of `inProgress` and set your `owner_name`; select your labels in **Add n8n Label** and **Add gdr Label**\n- [ ] Create the sheets `Billing_Ledger` and `PathToIDLookup`, and select `Billing_Ledger` in **Upsert Ledger Row in Sheets**\n- [ ] In **Find or Create Drive Folder** set `root_folder_id` to the ID of your `/Accounting` folder; `root_path` stays `/Accounting`\n- [ ] Connect a Telegram bot and set the chat ID in **Send Completion Message** and **Send Category Message**, or disable both\n- [ ] Publish and send yourself an invoice. After the first run, import gmail-processor-datesize to catch up mail already in the inbox\n\n### Customization\nWithout a contact sheet, disable the three nodes in *Look up and enrich contact*. For other document types, extend **Classifier Output Schema**.\n\n📂 [Setup guide, docs and source on GitHub](https://github.com/runfish5/micro-services/tree/main/projects/n8n/04_inbox-attachment-organizer)",
+        "content": "## File invoice emails to Google Drive and Google Sheets\n\n### How it works\n1. The workflow picks up each new email, skips promotions and tags it `inProgress`.\n2. It converts every attachment to text with the any-file2json-converter subworkflow.\n3. An LLM classifies the email as financial, actionable, informational or other.\n4. For a financial email, a second LLM extracts the invoice data from each document.\n5. It files the document to a dated Drive folder such as `Accounting/2026/05_May/Expense/` and writes one row per invoice to `Billing_Ledger`.\n6. An actionable email needing a reply soon goes to Telegram at once.\n7. It sends a Telegram report and tags the email `n8n`, so an email left on `inProgress` marks a failed run.\n\n### Setup steps\n- [ ] Import and publish the subworkflows any-file2json-converter, gdrive-recursion, record-search and smart-CRM-fill, then select each one in the node that calls it\n- [ ] Connect Google OAuth (Gmail, Drive, Sheets) and your LLM credential\n- [ ] Create the Gmail labels `inProgress`, `n8n` and `gdr`. In **Set Run Config** set `label_ID` to the ID of `inProgress` and set your `owner_name`; select your labels in **Add n8n Label** and **Add gdr Label**\n- [ ] Create the sheets `Billing_Ledger` and `PathToIDLookup`, and select `Billing_Ledger` in **Upsert Ledger Row in Sheets**\n- [ ] In **Find or Create Drive Folder** set `root_folder_id` to the ID of your `/Accounting` folder; `root_path` stays `/Accounting`\n- [ ] Connect a Telegram bot and set the chat ID in **Send Completion Message** and **Send Category Message**, or disable both\n- [ ] Publish and send yourself an invoice. After the first run, import gmail-processor-datesize to catch up mail already in the inbox\n\n### Customization\nWithout a contact sheet, disable the three nodes in *Look up and enrich contact*. For other document types, extend **Classifier Output Schema**.\n\n📂 [Setup guide, docs and source on GitHub](https://github.com/runfish5/micro-services/tree/main/projects/n8n/04_inbox-attachment-organizer)",
         "height": 1088,
         "width": 480
       },
@@ -1241,8 +1241,7 @@
       "retryOnFail": true,
       "maxTries": 4,
       "waitBetweenTries": 5000,
-      "notes": "One attachment per call, one after the other. Not paced: n8n ignores the batch delay when the batch size is 1, so an email with three or more documents still exceeds 8,000 tokens per minute.",
-      "onError": "continueErrorOutput"
+      "notes": "One attachment per call, one after the other. A call that still fails after its retries fails the run: the error handler files it and the resolver retries the email."
     },
     {
       "parameters": {
@@ -1268,9 +1267,8 @@
       "name": "Classify Email",
       "retryOnFail": true,
       "maxTries": 2,
-      "onError": "continueErrorOutput",
       "notesInFlow": false,
-      "notes": "A 429 leaves on the error output: Check Token Limit waits out the per-minute token limit and sends the email back here (at most 4 times). maxTries 2 covers a reply that misses the schema."
+      "notes": "maxTries 2 covers a reply that misses the schema. A call that still fails fails the run: the error handler files it and the resolver retries the email."
     },
     {
       "parameters": {
@@ -1398,7 +1396,8 @@
         48
       ],
       "id": "5ed77ebb-11d6-49e3-a621-e913b3094350",
-      "name": "Route by Email Category"
+      "name": "Route by Email Category",
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -1493,7 +1492,7 @@
             {
               "id": "20a51c7e-5962-4ce3-b7c4-8abf6f53b97b",
               "name": "label_ID",
-              "value": "Label_8225839616655499948",
+              "value": "YOUR_INPROGRESS_LABEL_ID",
               "type": "string"
             },
             {
@@ -1713,7 +1712,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// An LLM's free daily quota is used up, so this email is held back, not filed: it keeps inProgress\n// and gets a row in stopped_emails; /rerun_attachments runs it again. Every LLM call runs before the\n// first write (Drive file, ledger row, report), so a rerun files the email once.\nconst email = $('Set Run Config').first().json;\nconst gmail = $('Get Email With Attachments').first().json;\nconst ran = (n) => { try { return $(n).isExecuted; } catch (e) { return false; } };\n// [node, its stop output, stopped_by, stage, where to change the model]\nconst STOPS = [\n  ['Route Classifier Rate Limit', 1, 'classifier', 'Email classification', 'inbox-attachment-organizer › Classifier LLM'],\n  ['Route Extractor Rate Limit', 1, 'extractor', 'Invoice extraction', 'inbox-attachment-organizer › Extractor LLM'],\n  ['If Contact Stopped', 0, 'contact fill', 'Contact update', 'smart-table-fill › LLM Processor'],\n];\nlet stop = null;\nfor (const [n, out, by, stage, where] of STOPS) {\n  if (!ran(n) || !$(n).all(out).length) continue;\n  const item = by === 'contact fill' ? $('Update Contact Record').all().find((i) => i.json.status === 'stopped') : $(n).all(out)[0];\n  stop = { by, stage, where, q: item.json.rate_limit || {}, skipped: '' };\n  break;\n}\nif (!stop) {\n  // The vision LLM stopped inside any-file2json-converter: name the files it could not read.\n  const files = $('Split Attachments').all();\n  const stopped = $('Convert Attachments to Text').all()\n    .map((r, i) => ({ r: r.json, f: Object.values(files[i]?.binary || {})[0] || {} }))\n    .filter((x) => x.r.status === 'stopped');\n  stop = { by: 'vision', stage: 'Attachment reading', where: 'any-file2json-converter › Vision LLM', q: stopped[0].r.error || {},\n    skipped: stopped.map((x) => x.f.fileName || 'unnamed file').join(', ') };\n}\nconst q = stop.q;\nconst row = {\n  message_id: email.email_ID,\n  subject: String(gmail.subject || ''),\n  attachments_skipped: stop.skipped,\n  stopped_at: new Date().toISOString(),\n  resets_at: q.resets_at || '',\n  model: String(q.model || '').split('/').pop(),\n  quota_limit: q.quota_limit ?? null,\n  stopped_by: stop.by,\n};\n// One message per quota day of each model. A reset hour or a local day already on the list with the\n// same model means it was announced; an email stopped again on a rerun finds its own row and stays quiet.\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.message_id);\nconst hour = (iso) => String(iso || '').slice(0, 13);\nconst day = (iso) => (iso ? DateTime.fromISO(iso).setZone('Europe/Zurich').toISODate() : '');\nconst notify = !rows.some((r) => r.model === row.model && ((row.resets_at && hour(r.resets_at) === hour(row.resets_at)) || day(r.stopped_at) === day(row.stopped_at)));\nconst pending = rows.filter((r) => r.message_id !== row.message_id).concat([row]);\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst short = (s) => (s.length > 40 ? s.slice(0, 39) + '…' : s) || '(no subject)';\nconst names = pending.slice(0, 5).map((r) => short(String(r.subject))).join('; ') + (pending.length > 5 ? '; +' + (pending.length - 5) + ' more' : '');\nconst resets = row.resets_at ? DateTime.fromISO(row.resets_at).setZone('Europe/Zurich').toFormat(\"dd.MM. HH:mm 'UTC'Z\") : 'unknown';\nconst limit = [q.limit, row.quota_limit].filter((v) => v != null && v !== '').join(', ');\nconst text = '⛔ ' + stop.stage + ' stopped — ' + esc(row.model || 'LLM') + ' free daily limit' + (limit ? ' (' + esc(limit) + ')' : '') + ' used up.\\n'\n  + 'Stopped: ' + pending.length + (pending.length === 1 ? ' email' : ' emails') + ' (' + esc(names) + ').\\n'\n  + 'Resets ' + resets + '.\\n'\n  + 'Rerun tomorrow, or change the model/key in ' + esc(stop.where) + '; then tap Rerun or send /rerun_attachments.';\nreturn [{ json: { row, notify, text } }];"
+        "jsCode": "// The vision LLM's free daily quota is used up inside any-file2json-converter, so this email is held\n// back, not filed: it keeps inProgress and gets a row in stopped_emails; /rerun_attachments runs it\n// again. Attachments are read before the first write (Drive file, ledger row, report), so a rerun files\n// the email once.\nconst email = $('Set Run Config').first().json;\nconst gmail = $('Get Email With Attachments').first().json;\n// Name the files the vision LLM could not read.\nconst files = $('Split Attachments').all();\nconst stopped = $('Convert Attachments to Text').all()\n  .map((r, i) => ({ r: r.json, f: Object.values(files[i]?.binary || {})[0] || {} }))\n  .filter((x) => x.r.status === 'stopped');\nconst stop = { by: 'vision', stage: 'Attachment reading', where: 'any-file2json-converter › Vision LLM', q: stopped[0].r.error || {},\n  skipped: stopped.map((x) => x.f.fileName || 'unnamed file').join(', ') };\nconst q = stop.q;\nconst row = {\n  message_id: email.email_ID,\n  subject: String(gmail.subject || ''),\n  attachments_skipped: stop.skipped,\n  stopped_at: new Date().toISOString(),\n  resets_at: q.resets_at || '',\n  model: String(q.model || '').split('/').pop(),\n  quota_limit: q.quota_limit ?? null,\n  stopped_by: stop.by,\n};\n// One message per quota day of each model. A reset hour or a local day already on the list with the\n// same model means it was announced; an email stopped again on a rerun finds its own row and stays quiet.\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.message_id);\nconst hour = (iso) => String(iso || '').slice(0, 13);\nconst day = (iso) => (iso ? DateTime.fromISO(iso).setZone('Europe/Zurich').toISODate() : '');\nconst notify = !rows.some((r) => r.model === row.model && ((row.resets_at && hour(r.resets_at) === hour(row.resets_at)) || day(r.stopped_at) === day(row.stopped_at)));\nconst pending = rows.filter((r) => r.message_id !== row.message_id).concat([row]);\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst short = (s) => (s.length > 40 ? s.slice(0, 39) + '…' : s) || '(no subject)';\nconst names = pending.slice(0, 5).map((r) => short(String(r.subject))).join('; ') + (pending.length > 5 ? '; +' + (pending.length - 5) + ' more' : '');\nconst resets = row.resets_at ? DateTime.fromISO(row.resets_at).setZone('Europe/Zurich').toFormat(\"dd.MM. HH:mm 'UTC'Z\") : 'unknown';\nconst limit = [q.limit, row.quota_limit].filter((v) => v != null && v !== '').join(', ');\nconst text = '⛔ ' + stop.stage + ' stopped — ' + esc(row.model || 'LLM') + ' free daily limit' + (limit ? ' (' + esc(limit) + ')' : '') + ' used up.\\n'\n  + 'Stopped: ' + pending.length + (pending.length === 1 ? ' email' : ' emails') + ' (' + esc(names) + ').\\n'\n  + 'Resets ' + resets + '.\\n'\n  + 'Rerun tomorrow, or change the model/key in ' + esc(stop.where) + '; then tap Rerun or send /rerun_attachments.';\nreturn [{ json: { row, notify, text } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1961,7 +1960,7 @@
     },
     {
       "parameters": {
-        "content": "## Hold back on a used-up daily quota\nWhen an LLM's free daily quota runs out (vision, classifier, extractor, contact fill), the email keeps `inProgress` and gets a `stopped_emails` row. The first stop per model each quota day sends one Telegram message with a Rerun button.",
+        "content": "## Hold back on a used-up daily quota\nWhen the vision LLM's free daily quota runs out inside any-file2json-converter, the email keeps `inProgress` and gets a `stopped_emails` row. The first stop per model each quota day sends one Telegram message with a Rerun button.",
         "height": 224,
         "width": 976,
         "color": 7
@@ -1974,163 +1973,6 @@
       ],
       "id": "cd6c35af-29d6-456f-a217-88234b2a9911",
       "name": "Sticky Stopped Emails"
-    },
-    {
-      "id": "ec4e0c66-9b2b-d153-e590-9749a86aab03",
-      "name": "Check Classifier Rate Limit",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
-      "position": [
-        1360,
-        -320
-      ],
-      "notesInFlow": false,
-      "notes": "Calls llm-rate-limit. Inputs:\nerror: {{ $json.error }}\nmodel: $('Classifier LLM').params.model\nattempt: {{ $runIndex }}\nitem: Build Email Context (what the classifier read)",
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "ZApb5gbnxdZaUR5S"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "error": "={{ $json.error }}",
-            "model": "={{ $('Classifier LLM').params.model }}",
-            "attempt": "={{ $runIndex }}",
-            "item": "={{ $('Build Email Context').first().json }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "error",
-              "displayName": "error",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string",
-              "removed": false
-            },
-            {
-              "id": "model",
-              "displayName": "model",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string",
-              "removed": false
-            },
-            {
-              "id": "attempt",
-              "displayName": "attempt",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "number",
-              "removed": false
-            },
-            {
-              "id": "item",
-              "displayName": "item",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "object",
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      }
-    },
-    {
-      "name": "Route Classifier Rate Limit",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        1568,
-        -320
-      ],
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "outputKey": "retry",
-              "renameOutput": true,
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "487bd94c-c97d-c1e1-873d-278d19247091",
-                    "leftValue": "={{ $json.rate_limit.action }}",
-                    "rightValue": "retry",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            },
-            {
-              "outputKey": "stop",
-              "renameOutput": true,
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "de70cd1f-9a3a-d687-2e38-bdc7c6672f44",
-                    "leftValue": "={{ $json.rate_limit.action }}",
-                    "rightValue": "stop",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            }
-          ]
-        },
-        "options": {
-          "fallbackOutput": "extra",
-          "renameFallbackOutput": "other"
-        }
-      },
-      "id": "d79a72bb-9ab3-902a-6902-027978aeda1f"
-    },
-    {
-      "name": "Fail With LLM Error",
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [
-        1776,
-        -320
-      ],
-      "parameters": {
-        "errorMessage": "={{ $json.rate_limit.message }}"
-      },
-      "id": "50ac5bfe-9461-e8d9-2529-ddde44a4b4b3"
     },
     {
       "name": "If Financial Email",
@@ -2179,186 +2021,6 @@
         "options": {}
       },
       "id": "5ca6c0ae-b7de-f562-e320-6c9da0b2ab7b"
-    },
-    {
-      "id": "804ce4f4-98a2-174d-1c81-fef2851ec618",
-      "name": "Check Extractor Rate Limit",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.3,
-      "position": [
-        2032,
-        288
-      ],
-      "notesInFlow": false,
-      "notes": "Calls llm-rate-limit. Inputs:\nerror: {{ $json.error }}\nmodel: $('Extractor LLM').params.model\nattempt: {{ $runIndex }}\nitem: the document in this pass",
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "ZApb5gbnxdZaUR5S"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "error": "={{ $json.error }}",
-            "model": "={{ $('Extractor LLM').params.model }}",
-            "attempt": "={{ $runIndex }}",
-            "item": "={{ $('Loop Over Documents').first().json }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "error",
-              "displayName": "error",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string",
-              "removed": false
-            },
-            {
-              "id": "model",
-              "displayName": "model",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "string",
-              "removed": false
-            },
-            {
-              "id": "attempt",
-              "displayName": "attempt",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "number",
-              "removed": false
-            },
-            {
-              "id": "item",
-              "displayName": "item",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "type": "object",
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": true
-        },
-        "options": {
-          "waitForSubWorkflow": true
-        }
-      }
-    },
-    {
-      "name": "Route Extractor Rate Limit",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        2240,
-        288
-      ],
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "outputKey": "retry",
-              "renameOutput": true,
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "555d01c0-a22f-f34d-2e17-89fb8e27e885",
-                    "leftValue": "={{ $json.rate_limit.action }}",
-                    "rightValue": "retry",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            },
-            {
-              "outputKey": "stop",
-              "renameOutput": true,
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "972fdf70-6ba3-3dc9-5e79-e761f3c76bca",
-                    "leftValue": "={{ $json.rate_limit.action }}",
-                    "rightValue": "stop",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              }
-            }
-          ]
-        },
-        "options": {
-          "fallbackOutput": "extra",
-          "renameFallbackOutput": "other"
-        }
-      },
-      "id": "82752cb9-ac23-1b5a-fc29-65ac067a5f5f"
-    },
-    {
-      "name": "If Contact Stopped",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2784,
-        -112
-      ],
-      "executeOnce": true,
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "c12b1d00-1dcc-2d2b-286d-97a30b6b380d",
-              "leftValue": "={{ $('Update Contact Record').all().some((i) => i.json.status === 'stopped') }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "id": "bc46658d-bcbd-d641-0819-547d8d7e1d17"
     },
     {
       "name": "Join Documents",
@@ -2418,7 +2080,17 @@
       "main": [
         [
           {
-            "node": "If Contact Stopped",
+            "node": "Merge All Branches",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge All Branches",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Route by Email Category",
             "type": "main",
             "index": 0
           }
@@ -2733,13 +2405,6 @@
             "type": "main",
             "index": 0
           }
-        ],
-        [
-          {
-            "node": "Check Extractor Rate Limit",
-            "type": "main",
-            "index": 0
-          }
         ]
       ]
     },
@@ -2748,13 +2413,6 @@
         [
           {
             "node": "If Financial Email",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Check Classifier Rate Limit",
             "type": "main",
             "index": 0
           }
@@ -2970,42 +2628,6 @@
         ]
       ]
     },
-    "Check Classifier Rate Limit": {
-      "main": [
-        [
-          {
-            "node": "Route Classifier Rate Limit",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Route Classifier Rate Limit": {
-      "main": [
-        [
-          {
-            "node": "Classify Email",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Read Stopped Emails",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Fail With LLM Error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "If Financial Email": {
       "main": [
         [
@@ -3041,70 +2663,6 @@
         [
           {
             "node": "Extract Invoice Data",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Check Extractor Rate Limit": {
-      "main": [
-        [
-          {
-            "node": "Route Extractor Rate Limit",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Route Extractor Rate Limit": {
-      "main": [
-        [
-          {
-            "node": "Extract Invoice Data",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Read Stopped Emails",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Fail With LLM Error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "If Contact Stopped": {
-      "main": [
-        [
-          {
-            "node": "Read Stopped Emails",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Merge All Branches",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Merge All Branches",
-            "type": "main",
-            "index": 1
-          },
-          {
-            "node": "Route by Email Category",
             "type": "main",
             "index": 0
           }

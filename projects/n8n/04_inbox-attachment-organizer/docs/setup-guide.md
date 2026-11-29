@@ -15,7 +15,6 @@ In n8n, create an empty workflow per file and paste the file's content onto the 
 1. [inbox-attachment-organizer.json](../workflows/inbox-attachment-organizer.json): the main workflow
 2. [any-file2json-converter.json](../../03_any-file2json-converter/workflows/any-file2json-converter.json): converts attachments to text
 3. [gdrive-recursion.json](../../shared/gdrive-recursion.json): finds or creates the Drive folder for a path
-4. [llm-rate-limit.json](../../shared/llm-rate-limit.json): decides what a rate-limited LLM call does next (wait and repeat, or hold the email back)
 
 Only if you want to process mail that is already in the mailbox (step 8):
 
@@ -101,7 +100,6 @@ Then, in the workflow `gdrive-recursion`, select this sheet in the nodes **Cache
 | **Set Run Config** | `owner_name`, `company_name` | your name and company (the classifier uses them to tell sender from recipient) |
 | **Find or Create Drive Folder** | `root_folder_id` | the ID of your `/Accounting` folder: the last part of its URL, `https://drive.google.com/drive/folders/<ID>` |
 | **Find or Create Drive Folder**, **Convert Attachments to Text** | workflow | your imported `gdrive-recursion` and `any-file2json-converter` |
-| **Check Classifier Rate Limit**, **Check Extractor Rate Limit** | workflow | your imported `llm-rate-limit` |
 | `gdrive-recursion` → **Recurse (Call Self)** | workflow | `gdrive-recursion` itself |
 | Workflow settings (⋯ → Settings) | Error workflow | your error workflow, if you have one ([error handler](../../10_error-handler/workflows/010-error-handler.json)) |
 
