@@ -83,13 +83,17 @@ Rules for `Prepare Ledger Row`, and for any many-to-one Code node:
 **Every email that finishes leaves a record of what `Classify Email` saw and answered.** After
 `Remove inProgress Label`, `Anonymize Classifier Record` builds the classifier's input exactly as
 the prompt reads it, and `Keep Classifier Record` keeps it in the Records Store table
-`classify_email`, keyed by the Gmail message id. It neither waits nor fails the run. n8n keeps
-no successful execution, so this record is the only copy of the input. An email held back on a
-daily quota writes no record until its rerun finishes.
+`classify_email`. It neither waits nor fails the run. **Every run adds a row** (no key): a rerun or
+a replay adds another row for the same `message_id` instead of overwriting, so the answer that
+went out stays next to every later one, each with the store's time `at`. The earliest row of an
+email is what production did. n8n drops its own run after 45 days; this pseudonymized record
+stays. An email held back on a daily quota writes no record until its rerun finishes.
 
 **Pseudonymized before it leaves n8n:**
 - The owner is always John Doe, `john.doe@example.com`. Names in `owner_aliases`
-  (Set Run Config: a middle name, a handle) are removed. The company name becomes Doe.
+  (Set Run Config: a middle name, a handle) are removed. The company name becomes Doe. The repo
+  holds the placeholder `YOUR_OWNER_ALIASES`; `wf:push` fills it from live, or on a first push from
+  `.claude/n8n-values.env`, so a middle name never reaches the public repo.
 - Every other person the headers name (sender, recipients, copies, reply-to), and the name the
   classifier extracted, gets a stand-in name and address from a hash of their address, so one
   person reads the same in every record. Such a name is replaced as written, Capitalized or in
@@ -99,17 +103,22 @@ daily quota writes no record until its rerun finishes.
 - An organisation keeps its name: a legal form (`Limited`, `GmbH`, `PBC`…), a name that appears in
   its domain, or a display name that, its tags like `(he/him)`, `[EXT]` or `via LinkedIn` aside,
   holds a digit, a slash or an @. A role mailbox like `no-reply` keeps its local part.
-- A street address with its house number becomes `Musterstrasse 1`, with `0000 Musterstadt` for the
+- A street address with its house number, in capitals too, becomes `Musterstrasse 1`, with `0000 Musterstadt` for the
   postcode and town right after it. A `-weg`, `-platz` or `-allee` counts only with its postcode
   and town, so `Arbeitsweg 20` and `Parkplatz 12` stay.
-- The digits of IBANs, Swiss social-security numbers, card numbers, phone numbers and labelled
-  personal numbers (customer, contract, policy, member, insured, patient, passport) become zeros.
-  Receipt and invoice numbers, amounts and dates stay.
+- The digits of IBANs, Swiss social-security numbers, card numbers, phone numbers (with or without
+  spaces, and inside `tel:` links) and labelled personal numbers (customer, contract, policy,
+  member, insured, patient, passport) become zeros. Receipt and invoice numbers, amounts and dates
+  stay. A 10-digit number starting with 0 counts as a phone number.
+- Every link becomes `[link]`, in the attachment text and the answer too: a link can carry a
+  session secret (a card-update link once did).
+- `npm run test:anonymizer` runs the node's code from the workflow JSON on made-up mail. A rule
+  added after a leak gets a test there; the repo is public, so test data stays invented.
 
 **The routine:**
 1. A wrong decision shows up: a file in the wrong Drive folder, an invoice not filed, a ledger
    row too many.
-2. Find its message id in `classify_email`.
+2. Find its message id in `classify_email`: the earliest row is the answer production acted on.
 3. Add one row to the private eval dataset:
    - `query` copied from the record, after Claude reads it for what the code cannot see (a person
      named only in the body, a name in a signature, an address in prose) and replaces each the way

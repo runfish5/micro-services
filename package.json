@@ -10,7 +10,8 @@
     "wf:template-check": "node scripts/n8n-template.js check",
     "wf:template-rename": "node scripts/n8n-template.js rename",
     "wf:parity": "node scripts/n8n-parity.js",
-    "wf:push": "node scripts/n8n-push.js"
+    "wf:push": "node scripts/n8n-push.js",
+    "test:anonymizer": "node --test projects/n8n/04_inbox-attachment-organizer/tests/anonymizer.test.mjs"
   },
   "engines": {
     "node": ">=18"
