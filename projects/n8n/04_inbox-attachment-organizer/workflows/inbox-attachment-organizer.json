@@ -1552,7 +1552,7 @@
         },
         "simple": false,
         "filters": {
-          "q": "-{subject:\"n8n workflow failure alert\" subject:\"n8n infra/runner failure\"}"
+          "q": "-label:n8n -{subject:\"n8n workflow failure alert\" subject:\"n8n infra/runner failure\"}"
         },
         "options": {
           "dataPropertyAttachmentsPrefixName": "attachment_",

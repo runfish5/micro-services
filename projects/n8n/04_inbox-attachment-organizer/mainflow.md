@@ -109,7 +109,7 @@ apart; a filed email takes its own row off the list in `Clear Stopped Row`.
 
 ### Lineage logging
 ```
-START: When Email Received
+START: When Email Received (search: -label:n8n, no error-handler alerts)
   │
   ├→ Skip Promotions (filter)
   └→ Process Each Email (calls this workflow per email → When Called for Catch-up)

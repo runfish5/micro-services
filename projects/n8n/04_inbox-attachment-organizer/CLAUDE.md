@@ -155,6 +155,12 @@ keeps it is a failed run, including runs that hung or were wired wrong and never
 branch (notify, financial, fallback) converge at `Merge All Branches` → `Add n8n Label` → `Remove inProgress Label`; the Merge is
 what guarantees the tags fire exactly once. This proves a run completed, not that its data is right.
 
+**The trigger skips finished mail (`-label:n8n` in its search).** n8n does not keep the Gmail
+trigger's position: the stored `lastTimeChecked` stays where the workflow was last saved, so a
+restart of the main service polls again from there and runs every email since. The label makes
+that replay skip each finished email. Only an unfinished one (`inProgress`) runs again. Before the
+filter, a restart on 2026-12-08 re-sent about 20 Telegram pings for mail back to Nov 30.
+
 **Optional archiving.** `archive_when_filed` is a field in the node `Set Run Config` (default
 `false`). When `true`, `Remove inProgress Label` also removes `INBOX` from an email whose document
 was filed (`Add gdr Label` ran). It is a label change only and runs last, so a failed run never archives.
