@@ -25,7 +25,8 @@ services each, identical. A value missing on one service breaks silently.
 | `QUEUE_BULL_REDIS_*` | ✅ | ✅ | — | references to `Redis` |
 | `WEBHOOK_URL` | ✅ | — | — | public URL, also the OAuth callback |
 | `N8N_DEFAULT_BINARY_DATA_MODE` | ✅ | ✅ | — | `database` ([why](infra-ops.md#binary-data-mode)) |
-| `EXECUTIONS_DATA_PRUNE*`, `EXECUTIONS_DATA_MAX_AGE`, `EXECUTIONS_TIMEOUT*` | ✅ | ✅ | — | [values](infra-ops.md#execution-pruning-n8n-built-in) |
+| `EXECUTIONS_DATA_PRUNE*`, `EXECUTIONS_DATA_MAX_AGE` | ✅ | — | — | [values](infra-ops.md#execution-pruning-n8n-built-in); pruning runs on the primary only |
+| `EXECUTIONS_TIMEOUT*` | ✅ | ✅ | — | [values](infra-ops.md#run-time-limit) |
 
 `Postgres`: image `ghcr.io/railwayapp-templates/postgres-ssl`, PostgreSQL 16 pinned by digest;
 start command `/bin/sh -c "unset PGPORT; docker-entrypoint.sh postgres --port=5432"`; volume at

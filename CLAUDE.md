@@ -47,6 +47,9 @@ free-tier LLM APIs; some optional capabilities cost money.
 
 ## Rules that apply everywhere
 
+- **Mk1 stays simple.** `projects/n8n` is Mk1 ("mark 1"): quick to set up, educational, no new
+  service or dependency. What needs more (a TypeDB database first) is Mk2: builds on Mk1,
+  planned, not started, location undecided. Details: `projects/n8n/README.md` (Mk1 and Mk2).
 - **LLM references in docs**: never name a model or provider. Describe by capability: "LLM",
   "vision-capable LLM", "TTS model".
 - **User tiers are an audience model, not a control.** T3 maintainer (fixes), T2 operator
@@ -65,8 +68,9 @@ free-tier LLM APIs; some optional capabilities cost money.
   ideally under 40 threads. Label totals are exact; Gmail search counts are estimates.
 - **Big jobs must not fill n8n's database** (500 MB volume). Before starting one, read
   `projects/n8n/14_db-janitor/CLAUDE.md`. In short:
-  - A batch workflow stores nothing in n8n: `saveDataSuccessExecution: none` **and**
+  - A production batch workflow stores nothing in n8n: `saveDataSuccessExecution: none` **and**
     `saveDataErrorExecution: none`, and it creates no n8n files (send data on in an HTTP request).
+    Lab, test and eval workflows keep their runs: the instance is also where new parts are built.
   - The guard (`db-guard`, a Railway service next to Postgres) switches off a workflow that stores
     more than 5 MB in 3 minutes or 20 MB in an hour. **It runs in `observe` for now: it reports on
     Telegram and switches nothing off**, so do not rely on it to stop a runaway job. A legitimate

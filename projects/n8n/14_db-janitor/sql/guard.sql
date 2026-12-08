@@ -5,8 +5,9 @@
 -- and guard.event (one row per alert, used to send each alert only once). guard.allowance holds
 -- the big jobs that were allowed by hand.
 --
--- One exception to read-only: guard.sweep_files deletes files in binary_data whose run no longer
--- exists. n8n leaves them behind when it removes a run, and nothing can reach them any more.
+-- One exception to read-only: guard.sweep_files deletes files in binary_data that no run needs
+-- any more. A run that succeeded stays visible without them; its attachments are still at
+-- their source (the mailbox).
 --
 -- The function decides and describes; it never stops anything itself. The service sends the
 -- alerts and makes the API calls for the targets this function returns.
@@ -141,12 +142,16 @@ $guard$;
 
 -- One check. Always returns exactly one JSON document:
 --   { ok, skipped, mode, level, pct, used_mb, hard_ticks, actions: [...] }
--- Deletes files that belong to no run. n8n keeps the files of a run (attachments, downloads) in
--- binary_data and does not delete them when it removes the run, whether by its own clean-up of
--- old runs or because the run was not to be saved. Without this, the table only ever grows.
--- Only rows older than p_hours are touched, at most p_limit per call, so a check stays short.
--- A run that is only marked as deleted still has its row in execution_entity: its files stay
--- until n8n removes the row.
+-- Deletes the files no run needs any more. n8n keeps the files of a run (attachments, downloads)
+-- in binary_data, for as long as it keeps the run, and does not delete them when it removes the
+-- run (its own clean-up of old runs, or a run that was not to be saved). One rule decides:
+--   kept     the run is still stored and is not a finished success: running, waiting (needs its
+--            files to resume), failed (the error handler and a retry need them), or a manual run
+--            (the editor can continue it). A run only marked as deleted still has its row.
+--   deleted  the run is gone, or it succeeded and ended more than p_hours ago. A run that
+--            succeeded stays in the list with all its steps, without its files.
+-- Only files older than p_hours are touched, at most p_limit per call, so a check stays short.
+-- The delay also covers a parent that is still running and reads a file of a finished child.
 CREATE OR REPLACE FUNCTION guard.sweep_files(p_hours numeric, p_limit integer DEFAULT 500)
 RETURNS jsonb
 LANGUAGE plpgsql AS $guard$
@@ -164,7 +169,11 @@ BEGIN
       FROM binary_data bd
       WHERE bd."sourceType" = 'execution'
         AND bd."createdAt" < now() - make_interval(secs => p_hours * 3600)
-        AND NOT EXISTS (SELECT 1 FROM execution_entity e WHERE e.id::text = bd."sourceId")
+        AND NOT EXISTS (
+          SELECT 1 FROM execution_entity e
+          WHERE e.id::text = bd."sourceId"
+            AND NOT (e.status = 'success' AND e.mode <> 'manual'
+                     AND coalesce(e."stoppedAt", now()) < now() - make_interval(secs => p_hours * 3600)))
       ORDER BY bd."createdAt"
       LIMIT p_limit)
     RETURNING "fileSize")
@@ -384,10 +393,10 @@ BEGIN
     END IF;
   END IF;
 
-  -- 5. Housekeeping, in every mode: delete files whose run no longer exists. It names no workflow
+  -- 5. Housekeeping, in every mode: delete files no run needs any more. It names no workflow
   --    and switches nothing off. A failure here must not cost the verdict above.
   BEGIN
-    v_swept := guard.sweep_files(coalesce((cfg ->> 'orphan_file_hours')::numeric, 1));
+    v_swept := guard.sweep_files(coalesce((cfg ->> 'file_hours')::numeric, 1));
   EXCEPTION WHEN OTHERS THEN
     v_swept := jsonb_build_object('rows', 0, 'bytes', 0, 'error', SQLERRM);
   END;

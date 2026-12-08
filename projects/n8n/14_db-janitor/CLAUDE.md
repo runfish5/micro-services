@@ -11,7 +11,9 @@ Every 2 minutes one Postgres function measures the volume and the bytes each wor
 - Over the limit (5 MB in 3 minutes or 20 MB in an hour, times a per-workflow factor): alert,
   unpublish the workflow, stop its runs.
 - Volume at 85% or more: everything with a trigger is unpublished.
-- Files in `binary_data` whose run no longer exists are deleted after `orphan_file_hours` (1).
+- A file in `binary_data` stays only while its run needs it (running, waiting, failed, manual).
+  The files of a successful run, and of a run that is gone, are deleted `file_hours` (1) after the
+  run ended. The successful run itself stays visible.
 - It also reports "n8n is not ready".
 
 ## Current state
@@ -20,15 +22,16 @@ Every 2 minutes one Postgres function measures the volume and the bytes each wor
 |---|---|
 | Guard service `db-guard` on Railway | running in **`observe`** (reports only). Telegram alerts work. `GUARD_CONFIG` is set; the n8n API key is not. Update this line when it goes to `enforce` |
 | Heartbeat (readiness check, guard-alive check) | pushed. The guard-alive check stays off until the repository variables `GUARD_STATUS_URL` and `HEARTBEAT_GUARD_CHECK=required` are set |
-| n8n pruning | works: runs are removed after 56 days. It never deletes the files of those runs; the guard does |
+| n8n pruning | 45 days (`EXECUTIONS_DATA_MAX_AGE` on the primary), at most 2,000 runs as a ceiling (`projects/n8n/docs/infra-ops.md`). It never deletes files; the guard does |
 | Run-time limit as Railway variables | open, set by hand. Values: `projects/n8n/docs/infra-ops.md` |
 
 ## Rules
 
 - **Big jobs are denied by default.** A legitimate one needs an allowance with an end time:
   `scripts/db-guard.sh allow <workflow id> <MB> <hours>`.
-- **A batch workflow stores nothing in n8n**: `saveDataSuccessExecution: none` *and*
+- **A production batch workflow stores nothing in n8n**: `saveDataSuccessExecution: none` *and*
   `saveDataErrorExecution: none`. A failed or stopped run stores its full data like a successful one.
+  Lab, test and eval workflows keep their runs; the 2,000-run ceiling bounds them.
 - **Not saving a run does not delete its files.** A batch job should create no n8n files at all:
   send the data on in an HTTP request. What still gets left behind, the guard deletes.
 - **n8n writes a run's data when the run ends.** Nothing outside can veto that write, so the guard

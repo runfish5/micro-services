@@ -179,28 +179,39 @@ await c.query(`INSERT INTO execution_data ("executionId", "workflowData", data) 
 const t0 = Date.now(); t = await tick({ mode: 'enforce' }); const ms = Date.now() - t0;
 ok(`15 check over 4000 stored runs takes ${ms} ms`, ms < 500 && t.actions.length === 0, kinds(t));
 
-// 16 files whose run no longer exists are deleted, and only those
+// 16 a file stays only while its run needs it
 await reset();
 const file = (sourceId, agoMin, type = 'execution') => c.query(
   `INSERT INTO binary_data ("sourceType", "sourceId", data, "fileSize", "createdAt") VALUES ($1::text, $2::text, '\\x00', 1000, now() - make_interval(mins => $3::int))`,
   [type, String(sourceId), agoMin]);
-const kept = await run('ORG', 'trigger', 0.01, 300);
-const marked = await run('ORG', 'trigger', 0.01, 300);
+const succeeded = await run('ORG', 'integrated', 0.01, 300);
+const justEnded = await run('ORG', 'integrated', 0.01, 10);
+const failed = await run('ORG', 'integrated', 0.01, 300, 'error');
+const waiting = await run('ORG', 'webhook', 0.01, 300, 'waiting');
+const editor = await run('ORG', 'manual', 0.01, 300);
+const marked = await run('ORG', 'trigger', 0.01, 300, 'error');
 await c.query(`UPDATE execution_entity SET "deletedAt" = now() WHERE id = $1`, [marked]);
 await file(999001, 300);            // run gone, old: delete
 await file(999002, 10);             // run gone, but young: keep for now
-await file(kept, 300);              // run exists: keep
-await file(marked, 300);            // run only marked as deleted: keep until n8n removes the row
+await file(succeeded, 300);         // run succeeded and ended long ago: delete the file, the run stays
+await file(justEnded, 300);         // run succeeded but ended 10 minutes ago: keep for now
+await file(failed, 300);            // failed run: keep, the error handler and a retry need it
+await file(waiting, 300);           // waiting run: keep, it needs the file to resume
+await file(editor, 300);            // manual run: keep, the editor can continue it
+await file(marked, 300);            // failed run only marked as deleted: keep until n8n removes the row
 await file(999003, 300, 'chat');    // not a file of a run: never touched
 t = await tick({ mode: 'observe' });
 let left = (await q(`SELECT "sourceId" FROM binary_data ORDER BY 1`)).map(r => r.sourceId).join(',');
-ok('16 old files without a run are deleted, in observe mode too', t.swept.rows === 1 && t.swept.bytes == 1000 && left === [kept, marked, 999002, 999003].map(String).sort().join(','), JSON.stringify(t.swept) + ' ' + left);
+const runStays = (await q(`SELECT count(*)::int AS n FROM execution_entity WHERE id = $1`, [succeeded]))[0].n === 1;
+ok('16 files go when no run needs them, in observe mode too; the successful run stays',
+  t.swept.rows === 2 && t.swept.bytes == 2000 && runStays
+  && left === [justEnded, failed, waiting, editor, marked, 999002, 999003].map(String).sort().join(','), JSON.stringify(t.swept) + ' ' + left);
 
 // 17 the clean-up can be switched off
 await reset();
 await file(999001, 300);
-t = await tick({ orphan_file_hours: 0 });
-ok('17 orphan_file_hours 0 deletes nothing', t.swept.rows === 0 && (await q('SELECT count(*)::int AS n FROM binary_data'))[0].n === 1, JSON.stringify(t.swept));
+t = await tick({ file_hours: 0 });
+ok('17 file_hours 0 deletes nothing', t.swept.rows === 0 && (await q('SELECT count(*)::int AS n FROM binary_data'))[0].n === 1, JSON.stringify(t.swept));
 
 // 18 a large backlog goes in pieces
 await reset();

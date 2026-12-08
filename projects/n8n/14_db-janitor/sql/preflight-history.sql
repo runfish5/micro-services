@@ -11,15 +11,15 @@ WITH ex AS (
   LEFT JOIN execution_data d ON d."executionId" = e.id
 )
 SELECT jsonb_build_object(
-  -- Pruning: separates the candidate causes without guessing one.
+  -- Pruning: separates the candidate causes without guessing one. The retention itself is not
+  -- repeated here: compare oldest_days with EXECUTIONS_DATA_MAX_AGE on the n8n primary.
   'executions', (
     SELECT jsonb_agg(q ORDER BY q.n DESC)
     FROM (
       SELECT status, mode, count(*) AS n,
              count(*) FILTER (WHERE "deletedAt" IS NOT NULL) AS soft_deleted,
              count(*) FILTER (WHERE "stoppedAt" IS NULL) AS no_stopped_at,
-             count(*) FILTER (WHERE "stoppedAt" < now() - interval '14 days'
-                              AND "deletedAt" IS NULL) AS overdue_14d,
+             round(extract(epoch FROM now() - min("stoppedAt")) / 86400) AS oldest_days,
              min("startedAt") AS oldest, max("startedAt") AS newest
       FROM execution_entity GROUP BY status, mode) q),
   'by_month', (

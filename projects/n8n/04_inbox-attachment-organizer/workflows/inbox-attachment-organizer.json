@@ -2688,7 +2688,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "saveDataSuccessExecution": "none",
+    "saveDataSuccessExecution": "all",
     "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
   }
 }

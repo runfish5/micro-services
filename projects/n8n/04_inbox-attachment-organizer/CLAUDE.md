@@ -180,9 +180,12 @@ no labels.
 same `target_path` gets a cache hit and writes into the real `/Accounting` tree. A test must
 change `root_path` and `root_folder_id` together.
 
-**No successful-run history.** The organizer and the five workflows it calls run with
-`saveDataSuccessExecution: none`. Failed runs are kept; the error handler needs them. To inspect a
-successful run, switch the setting on for that one workflow, temporarily.
+**Successful runs are listed, without their files.** The organizer saves every run
+(`saveDataSuccessExecution: all`). The growth guard deletes the files of a successful run an hour
+after it ended (`projects/n8n/docs/infra-ops.md`); the attachments stay in the mailbox. A failed
+run keeps its files for the error handler and a retry. The five workflows it calls still run with
+`saveDataSuccessExecution: none`: the organizer's run shows what they returned. A catch-up stores
+one run per email.
 
 **`gmail-backup` stores nothing in n8n, on purpose.** Keep `saveDataSuccessExecution: none` and
 `saveDataErrorExecution: none`, and keep `Save Email to Drive` as one HTTP request: a Convert to

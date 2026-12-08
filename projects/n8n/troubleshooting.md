@@ -19,6 +19,21 @@ This works because the execution data fills in whatever n8n thinks is missing.
 
 ---
 
+## Every Code Node Times Out After 60 s
+
+Runs fail with `Task request timed out after 60 seconds — task runner is currently down`, all
+with the same ~1m duration. The `Runner` service can't reach the task broker on `Primary`
+(its log says "Waiting for task broker to be ready" or "Task broker is down"). The usual cause
+is version drift: Runner and Primary must run the same n8n version, or the broker rejects the
+runner.
+
+**Fix**: redeploy `Runner` and `Primary` together (`railway redeploy -s <service> -y`);
+Postgres and Redis can stay up. If Runner comes up while Primary is still migrating, redeploy
+Runner once more after Primary is stable. Alerts still arrive through the error handler's
+runner-proof branch (`10_error-handler/CLAUDE.md`).
+
+---
+
 ## LLM Structured Output Errors
 
 Error: "Model output doesn't fit required format", "Failed to parse", or an error naming the

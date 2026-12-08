@@ -115,6 +115,21 @@ flowchart LR
 
 ---
 
+## Mk1 and Mk2
+
+This folder is **Mk1** ("mark 1"): quick to set up, and meant to teach. Everything in it runs on
+the stack above, and a change to it adds no new service or dependency. The planned videos use Mk1.
+
+**Mk2** is planned, not started: Mk1 plus extensions that need a few new dependencies, above all a
+database on [TypeDB](https://typedb.com) that the full setup needs. Mk2 builds on Mk1 and does not
+replace it: the two are developed side by side, and Mk1 stays as simple as it is. Where Mk2 will
+live is not decided yet.
+
+n8n's own database (Postgres: runs, files, credentials) belongs to Mk1. TypeDB would be a separate
+data layer, not a replacement for it.
+
+---
+
 ## 🌟 Featured Projects
 
 ### [04_inbox-attachment-organizer](04_inbox-attachment-organizer)

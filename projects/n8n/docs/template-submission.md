@@ -61,6 +61,9 @@ No other color is allowed. Details from 13868:
 - **Section stickies:** ordered by execution flow; nodes that belong together logically *and* sit
   together on the canvas share one section, roughly one section per 3 nodes. Positions and sizes
   snap to a 16 px grid.
+- **Warning stickies (our layout):** a tall card, about 200×300, with the text in its top part and
+  its one node in the bottom part. Never lay a small box on top of the node, and end the white
+  section's text above the red card. A reviewer rejected overlapping sticky text on the latest n8n.
 
 ## Where our old conventions go now
 

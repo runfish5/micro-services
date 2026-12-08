@@ -15,37 +15,56 @@ belong to. Where it keeps them depends on `N8N_DEFAULT_BINARY_DATA_MODE`:
 
 An earlier version of this page recommended `filesystem`. That advice only holds for a
 single-container instance. On the queue-mode setup described here, attachments live in Postgres
-and count against its volume: the inbox-attachment-organizer stores about 237 KB per run.
+and count against its volume, until the guard deletes them (below). A run of the
+inbox-attachment-organizer holds about 100 KB of run data on disk.
 
-So the size of the database is governed by three things, in this order: which runs are stored at
-all (workflow settings `saveDataSuccessExecution` / `saveDataErrorExecution`), how long they are
-kept (pruning, below), and the growth guard, which catches whatever the first two let through.
+So the size of the database is governed by four things, each decided in exactly one place:
+
+| Question | Decided by |
+|---|---|
+| Is a run stored at all? | the workflow settings `saveDataSuccessExecution` / `saveDataErrorExecution` |
+| How long is it kept? | `EXECUTIONS_DATA_MAX_AGE` (pruning, below) |
+| Are its files kept? | the growth guard: a file stays only while its run needs it (below) |
+| What if something still runs away? | the 2,000-run ceiling (below) and the growth guard's limits |
 
 ## Execution Pruning (n8n Built-in)
 
 n8n deletes old runs by itself, configured through environment variables. Pruning runs on the
-**primary** only:
+**primary** only, so the variables are set there and nowhere else:
 
 | Variable | n8n default | This setup |
 |----------|-------------|------------|
 | `EXECUTIONS_DATA_PRUNE` | `true` | `true` |
-| `EXECUTIONS_DATA_MAX_AGE` | `336` (hours = 14 days) | `336` |
-| `EXECUTIONS_DATA_PRUNE_MAX_COUNT` | `10000` | `2000` |
+| `EXECUTIONS_DATA_MAX_AGE` | `336` (hours = 14 days) | `1080` (45 days): how long a run is kept |
+| `EXECUTIONS_DATA_PRUNE_MAX_COUNT` | `10000` | `2000`: a ceiling that protects the volume, not a retention |
+
+The age decides how long runs stay: in normal use about 1,000 runs are stored and the ceiling
+never acts. A big batch (an eval, a catch-up) reaches it, and then the **oldest** runs go first.
+Why 2,000: that many organizer runs, the heaviest common kind, are about 200 MB, which keeps the
+volume below the guard's 70% warning; n8n's default of 10,000 would allow about 1 GB.
+
+**Current state (2026-12-08): live matches this table** (set on the primary; the worker and runner
+hold none of these). Check with `railway variables --service primary`: the oldest finished run
+must be at most 45 days old and at most 2,000 runs stored.
 
 Pruning deletes rows; PostgreSQL then reuses that space but does not hand it back to the volume
 (see VACUUM below). That is fine: a table that stops growing is the goal.
 
-Measured on this instance 2026-10-01: runs disappear at exactly 56 days, so the value in effect
-is 1344 hours, not 336. Pruning works; the limit is just long for a 500 MB volume.
+A run that is `waiting` (a Wait node, a form, a send-and-wait) is not pruned by age: one waiting
+since May 2026 is still stored.
 
-**Pruning does not delete files.** When n8n removes a run, by pruning or because the workflow
-does not save successful runs, the files of that run stay in `binary_data` with nothing pointing
-at them (1,148 such files here, the oldest from February). The growth guard deletes them an hour
-after their run is gone (`orphan_file_hours`).
+**n8n keeps no files of a successful run.** n8n itself keeps a run's files (attachments,
+downloads) for as long as the run, and leaves them behind in `binary_data` when it removes the
+run. The growth guard decides instead, with one rule: a file stays only while its run needs it,
+meaning the run is still stored and is running, waiting, failed or manual (the editor). Every other
+file is deleted `file_hours` (1) after its run ended: the files of a successful run, and those of
+a run that is gone. A successful run stays in the list with all its steps, without its files; the
+attachments are still in the mailbox.
 
 If runs older than the limit are still there, do not assume the variable is the cause. Run
-`scripts/db-guard.sh preflight` and read `executions`: it shows how many runs are
-overdue, soft-deleted or have no end time.
+`scripts/db-guard.sh preflight` and read `executions`: per status and mode it shows the age of
+the oldest run (`oldest_days`, to compare with `EXECUTIONS_DATA_MAX_AGE`) and how many runs are
+soft-deleted or have no end time.
 
 ## Run-Time Limit
 
