@@ -53,7 +53,7 @@ flowchart LR
   subgraph NIGHT["◷ night"]
     direction TB
     PRUNE["visits-prune 03:00<br/>drops visits past 90 days"]
-    BOT["20 bot-detector 04:00<br/>bot · human · unsure per visitor"]
+    BOT["20 bot-detector 04:00<br/>bot · lookalike · human · unsure per visitor"]
   end
 
   subgraph MORNING["◷ 06:30 → 07:00 · the morning build"]

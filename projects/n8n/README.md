@@ -169,7 +169,7 @@ Extract structured data from unstructured text into any Google Sheets table — 
 | | [17_site-forms](17_site-forms) | Website contact form and double opt-in newsletter |
 | | [18_account-trail](18_account-trail) | What each app account did, told by the app |
 | | [19_records-store](19_records-store) | One keep/read/drop store: Google Sheets or your own server |
-| | [20_bot-detector](20_bot-detector) | Bot, human or unsure per website visitor per day |
+| | [20_bot-detector](20_bot-detector) | Bot, lookalike, human or unsure per website visitor per day |
 | | [shared](shared) | Workflows several projects call: gdrive-recursion, signup-intake |
 
 ---
