@@ -239,10 +239,26 @@ grew a second and third producer, and the grain had to be stated one level up to
 | `talktalk::mobile@2026-09` | `task-generator` (this project) | a cadence rule |
 | `self::code-health@a3f9c1e2` | `10_error-handler` | a failure signature that recurred |
 | `self::code-health@visits-command` | a human typing | an Open thread in the root `CLAUDE.md` |
+| none yet | any caller of a shared to-do writer: **not built** | an email that asks for an action by a date; a to-do confirmed in the Telegram conversation |
 
 `self::code-health` is never a row in `Commitments`, which is exactly what makes the audit skip
 those rows — its documented behaviour for an unknown `commitment_id`. The financial reconciler
 and the upkeep lifecycle stay mutually invisible with no code guarding the boundary.
+
+**The to-do writer is `todo-board`.** Besides the menu, any caller can pass
+`card: {parent_topic, parent_action, item, evidence, source}`. Today only 04 does, for card notices
+(a saved card expiring, "update your payment information"); all other mail stays in the inbox and
+never becomes a to-do. Next caller, not built: the Telegram conversation, once the owner confirms
+"add it to my to-dos".
+
+- **Hierarchical:** a to-do holds child rows, for example one expiring card with one row per
+  service that charges it. A child is its own row (`parent_id` names its card); the grain stays one
+  row per obligation. A card is ✅ only when all its rows are; a tick never writes the card itself.
+- **One row per service:** a notice joins the child whose text contains the sender's first word,
+  so "Railway Corporation" and a hand-typed "Railway" are one row. A finished card with the same
+  `topic` is reused for 90 days: a late notice reopens it instead of building a second card.
+- **One write path:** every write is the full board row copied from the sheet, so a rerun never
+  resets a tick and no column is blanked. Any second write path would drift from it.
 
 **16 is the custodian of this tab, not its owner.** Stating that matters: the next person to add
 a column here should not assume it is free to be finance-shaped. Design and reasoning for the
@@ -250,18 +266,28 @@ other two producers: `10_error-handler/docs/upkeep-tasks-spec.md`.
 
 ### The board reads every row
 
-`workflows/board-digest.json` (live `HGEUEyWfFhKi9EAZ`) is the BOARD section of the morning
-briefing: every `Tasks` row in three columns by `status`. `open` → To do, `assigned` → Doing,
-`done` with `closed_at` in the last 7 days → Done. A row whose `charge_date` is still ahead is not
-a card yet. It opens from the 🗂 Kanban button under the briefing or `/board`, and changes cards
-from Telegram: `/board add <text>` (a `card::<slug>@<date>` row, `source: board`),
-`/board doing <n>`, `/board done <n>`, numbered as last shown. `Save Card` upserts on `task_id`
-and writes only `task_id, action, status, assignee, assigned_at, closed_at, source`.
+`workflows/todo-board.json` (live `HGEUEyWfFhKi9EAZ`) is the BOARD section of the morning
+briefing: every `Tasks` card in three columns. `open` → To do, `assigned` → Doing, `done` with
+`closed_at` in the last 7 days → Done; a card with child rows follows them (all ticked → Done, some
+→ Doing). A row whose `charge_date` is still ahead is not a card yet. It opens from the 🗂 Kanban
+button under the briefing or `/board`:
+
+| Command | Does |
+|---|---|
+| `/board add <text>` | new card (`card::<slug>@<date>`, `source: board`) |
+| `/board add <text> under <n>` | new child row under card n (`<card task_id>::<slug>`) |
+| `/board doing <n>` | card n to Doing |
+| `/board done <n>` / `<n.m>` | card or row done; on a card with rows, ticks every row |
+| `/board open <n.m>` | row back to open |
+
+Numbers are as last shown, child rows `n.m`, ☐/✅ on the right. `Save Card` upserts on `task_id`,
+one item per write, and writes only `task_id, parent_id, topic, action, status, assignee,
+assigned_at, closed_at, evidence, source`.
 
 Paste into row 1 of a `Tasks` tab in the same spreadsheet:
 
 ```
-task_id	commitment_id	vendor	period	charge_date	due_date	amount	currency	payment_method	action	status	assignee	assigned_at	closed_at	evidence	attempts	notes	source
+task_id	commitment_id	vendor	period	charge_date	due_date	amount	currency	payment_method	action	status	assignee	assigned_at	closed_at	evidence	attempts	notes	source	parent_id	topic
 ```
 
 `status`: `open` → `assigned` → `done` | `wont_fix` | `failed`.
@@ -317,6 +343,14 @@ That single fact decides the whole design:
 | Invoice found, amount outside `tolerance_pct` | flagged in `notes` | Real drift, not rounding |
 | Invoice within tolerance | silent | |
 | Task whose `commitment_id` is unknown | skipped | |
+
+**Not built: a receipt sensor for card commitments.** A `card` commitment makes no task (the money
+leaves by itself), so the audit never checks it, and a subscription that stopped or failed goes
+unnoticed. The sensor: for each active `card` row, look for a receipt mail matching `match_hints`
+from `charge_day` minus 2 days to plus 5 days. Found: silent. Not found: one line in the briefing,
+"OpenCode: no receipt since 01.11, still running?", until the owner answers (running, cancelled).
+It searches the mailbox, not only `Billing_Ledger`: many receipts are mail bodies without an
+attachment, and 04 files only attachments, so the ledger alone would cry wolf.
 
 ### `verify_done` is opt-in, and off by default
 

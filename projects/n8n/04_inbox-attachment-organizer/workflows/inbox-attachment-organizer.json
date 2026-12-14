@@ -1333,6 +1333,29 @@
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f3d09af8-6bb4-403d-92e5-578cb1b05625",
+                    "leftValue": "={{ $('Build Email Context').first().json.direction !== 'outbound' && /card-expiring\\+|update your (payment|card) (information|details)|card[^.]{0,25}expir|karte[^.]{0,30}(läuft|abgelaufen)/i.test(($('Set Run Config').first().json.subject || '') + ' ' + ($('Build Email Context').first().json.contact_email || '')) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
                   "typeValidation": "strict",
                   "version": 2
                 },
@@ -2051,6 +2074,61 @@
         "content": "## Extract invoices\nFinancial emails only, one document per pass, before anything is written. A per-minute limit waits and sends the same document again; a per-day limit holds the email back."
       },
       "id": "12ad0af9-1731-e845-aea0-acf3509a9e5a"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c490a519-5635-4743-881c-c5651ed05f15",
+              "name": "card",
+              "type": "object",
+              "value": "={{ { parent_topic: 'card-expiry', parent_action: 'Card expires: update it everywhere', item: $('Build Email Context').first().json.contact_name || $('Build Email Context').first().json.contact_email || 'unknown sender', evidence: 'https://mail.google.com/mail/u/0/#all/' + $('Set Run Config').first().json.email_ID, source: '04' } }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3344,
+        -224
+      ],
+      "id": "097bac1a-5cf9-4f78-8c61-83b0540981ca",
+      "name": "Build Card Notice",
+      "notes": "A card notice (expiring card, update payment info) becomes one row under the open card-expiry card on the board. item = sender display name; its first word is the row key.",
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "HGEUEyWfFhKi9EAZ",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/HGEUEyWfFhKi9EAZ",
+          "cachedResultName": "todo-board"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3568,
+        -224
+      ],
+      "id": "e4997d69-067f-4cff-b3a8-3cf80c925b45",
+      "name": "Add Card Row",
+      "notes": "Calls todo-board. Inputs: none set, the current item is passed on:\ncard: {parent_topic, parent_action, item, evidence, source}",
+      "notesInFlow": false
     }
   ],
   "connections": {
@@ -2452,6 +2530,18 @@
       "main": [
         [
           {
+            "node": "Send Category Message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Card Notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Filter by Sender Whitelist",
             "type": "main",
             "index": 0
@@ -2674,6 +2764,17 @@
         [
           {
             "node": "If Has Attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Card Notice": {
+      "main": [
+        [
+          {
+            "node": "Add Card Row",
             "type": "main",
             "index": 0
           }

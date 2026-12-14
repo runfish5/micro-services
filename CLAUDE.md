@@ -171,6 +171,7 @@ Most projects have their own `CLAUDE.md`. Read it before working in that project
 
 ## Key Documentation
 
+- `scripts/briefing-run.sh` - Run the real morning briefing now (to Telegram): the test the owner asks for often
 - `projects/n8n/troubleshooting.md` - Common issues and fixes
 - `projects/n8n/credentials-guide.md` - Setting up API credentials
 - `projects/n8n/docs/observability-through-llm-confidence-estimate.md` - LLM confidence scoring

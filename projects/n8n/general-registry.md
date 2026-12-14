@@ -45,7 +45,7 @@ Canonical registry of infrastructure assets and workflows. Update when adding ne
 | `tUfEtHbhOGt-GaYwRXsdT` | smart-folder2table | `02_smart-table-fill/workflows/smart-folder2table.json` (manual or as subworkflow) |
 | `OxCveU5jAa3uk_3DhRMra` | inbox-attachment-organizer | `04_inbox-attachment-organizer/workflows/inbox-attachment-organizer.json` |
 | `jJmiXA2vJbkk3WKX` | expense-trend-report | `04_inbox-attachment-organizer/workflows/subworkflows/expense-trend-report.json` |
-| `L17c4rVjh9kwcdAj` | daily-briefing | `05_daily-briefing/workflows/daily-briefing.json` (simplified steward; the full one is `12_steward`) |
+| `L17c4rVjh9kwcdAj` | daily-briefing | `05_daily-briefing/workflows/daily-briefing.json` (simplified steward; the full one is `12_steward`) Webhook `Run Briefing Now` (header auth, `scripts/briefing-run.sh`) runs it on request. |
 | - | exact-recall-across-collections | `06_exact-recall-across-collections/workflows/exact-recall-across-collections.json` |
 | `U7Kt-Jnn3_CQoOUneoIyW` | menu-handler | `12_steward/workflows/menu-handler.json` (config-driven routing + conversation memory) |
 | - | telegram-command-interface | `13_n8n-ops-center/telegram-command-interface.n8n.json` |
@@ -82,8 +82,8 @@ Canonical registry of infrastructure assets and workflows. Update when adding ne
 | `E88YP0uFpCZIqykR` | Bot Detector (its `When Called for Briefing` trigger) | `20_bot-detector/workflows/bot-detector.n8n.json` | daily-briefing (Plugins registry, key `site`): the `BOTS` section. **Must stay active** or the section fails |
 | `V6hII7rSZbceuOiv` | Records Store (HTTP) | `19_records-store/workflows/records-store-http.n8n.json` (`.local` variant alongside) | visit-log, visits-prune, daily-briefing, Site Forms, Signup Intake, Bot Detector: every read and write of `visits`, `messages`, `subscribers`, `signups`, `verdicts`. **Must stay active** or all six fail |
 | `7A07MNHtaj2tnbbX` | stopped-emails | `04_inbox-attachment-organizer/workflows/subworkflows/stopped-emails.json` | inbox-attachment-organizer, menu-handler |
-| `HGEUEyWfFhKi9EAZ` | board-digest | `16_commitments-ledger/workflows/board-digest.json` | daily-briefing: the `BOARD` section |
-| `XKXbIKkFcP1cqke6` | upkeep-digest | `10_error-handler/workflows/upkeep-digest.json` | daily-briefing, board-digest: the `UPKEEP` section |
+| `HGEUEyWfFhKi9EAZ` | todo-board | `16_commitments-ledger/workflows/todo-board.json` | daily-briefing: the `BOARD` section; menu-handler: `/board`; inbox-attachment-organizer: `Add Card Row` (card notices) |
+| `XKXbIKkFcP1cqke6` | upkeep-digest | `10_error-handler/workflows/upkeep-digest.json` | daily-briefing, todo-board: the `UPKEEP` section |
 
 ### Support Workflows
 
@@ -116,6 +116,7 @@ workflow holds a workflow id in a registry node and knows nothing else about the
 | `05_daily-briefing` → `20` | The same registry, one more line (`site`). Bot Detector owns the `verdicts` table and renders its own section. |
 | `15`, `17`, `20`, `05`, `shared/signup-intake` → `19` | One store node per read or write. Which records store that node selects decides where every row lives. |
 | `12_steward` → `16` | menu-handler dispatches every agent by id from its `Config` registry. The `task` entry is one more row in a list that already points at 12's own subworkflows. |
+| `04_inbox-attachment-organizer` → `16` | One Execute Workflow node (`Add Card Row`) passes a card notice to `todo-board`, the one to-do writer; 04 knows nothing of the board's rows. Swapping the id swaps the writer. |
 
 The test for a future exception is the same: if the dependency is a **line in a registry**, the
 reading order survives, because a reader can skip the target and still understand the workflow.

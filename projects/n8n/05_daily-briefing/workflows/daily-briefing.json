@@ -337,6 +337,32 @@
       ],
       "id": "c3000000-0000-4000-8000-000000000003",
       "name": "Sticky - Run Plugin Params"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "briefing-run",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "bed75dfa-60fb-48f7-9eee-a5e358c578c2",
+      "name": "Run Briefing Now",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        304,
+        480
+      ],
+      "webhookId": "briefing-run",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CREDENTIAL_ID_BRIEFING_SECRET",
+          "name": "Briefing run secret"
+        }
+      },
+      "notes": "Runs the briefing now, same as 07:00: POST with header X-Briefing-Token (credential Briefing run secret). Used by scripts/briefing-run.sh to test the real message on request.",
+      "notesInFlow": false
     }
   ],
   "connections": {
@@ -422,6 +448,17 @@
         [
           {
             "node": "Format Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Briefing Now": {
+      "main": [
+        [
+          {
+            "node": "Get Today's Events",
             "type": "main",
             "index": 0
           }

@@ -129,11 +129,20 @@ function build(row, repo, live, creds, rows) {
         const held = ln?.credentials?.[type];
         const of = creds.filter((c) => c.type === type);
         if (held) n.credentials[type] = held;
-        else if (of.length === 1) {
-          n.credentials[type] = { id: of[0].id, name: of[0].name };
-          notes.push(`binds ${type} "${of[0].name}" on "${rn.name}"`);
-        } else notes.push(`unfilled credential ${type} on "${rn.name}": the instance has ${of.length}`);
+        else {
+          // One of its type binds; among several, the one the repo names (placeholder id, real name).
+          const named = of.filter((c) => c.name === rn.credentials[type]?.name);
+          const pick = of.length === 1 ? of : named;
+          if (pick.length === 1) {
+            n.credentials[type] = { id: pick[0].id, name: pick[0].name };
+            notes.push(`binds ${type} "${pick[0].name}" on "${rn.name}"`);
+          } else notes.push(`unfilled credential ${type} on "${rn.name}": the instance has ${of.length}, ${named.length} named "${rn.credentials[type]?.name}"`);
+        }
       }
+    } else if (ln?.credentials) {
+      // A repo file that strips credentials keeps live's: a PUT without them cannot publish
+      // and leaves a draft with none.
+      n.credentials = ln.credentials;
     }
     return n;
   });

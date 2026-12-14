@@ -49,6 +49,7 @@ put the broker on the internet; it was removed 2026-10-27. `db-guard`: source th
 | trail secret | `openssl rand -hex 32` | n8n header-auth credential, box `N8N_TRAIL_WEBHOOK_SECRET` |
 | forms secret | `openssl rand -hex 32` | n8n header-auth credential, site `N8N_REACH_WEBHOOK_SECRET` |
 | site records token | `openssl rand -hex 32` | n8n header-auth credential, box `SITE_RECORDS_TOKEN` |
+| briefing run secret | `openssl rand -hex 32` | n8n header-auth credential `Briefing run secret`, `.claude/briefing.env` (`BRIEFING_RUN_TOKEN`) |
 | webhook paths without header auth | a new path in the workflow | the sender's `*_WEBHOOK_URL` (site, box) |
 | provider keys, Google OAuth client secret | each provider's console ([credentials-guide](../credentials-guide.md)); Google: the web client whose ID every n8n Google credential shows, in that client's own project (the Apps Script client holds nothing n8n uses) | n8n credentials; the Google secret also in the PromptPotter box's `identity/oidc.json` (`google.client_secret`), then restart its service |
 
@@ -79,3 +80,24 @@ place they are typed.
    handler (unbound logs nothing and says nothing). `db-guard`'s log shows `ok` lines. Each
    webhook answers its sender. A schedule fires at the expected UTC hour (`07:00` Zurich is
    `05:00` UTC in summer): neither the API nor `/rest/settings` shows the timezone.
+
+## Later: `/init-steward`, the owner's facts
+
+The steps above set up the machine. The lab also needs facts only the owner knows, and without
+them it is blind: a subscription billed to another mail address never reaches this inbox, so 04
+cannot find it, however well it sorts. `/init-steward` (not `/init`: that one is Claude Code's) asks for these facts and writes each one where it
+already lives:
+
+| Asks for | Written to |
+|---|---|
+| Subscriptions and contracts (vendor, amount, cadence, which card) | `Commitments` tab (16) |
+| Desired deals (item, target price) | Deal Finder sheet (12, as `/deals add`) |
+| Mail accounts the owner has, and which of them receive bills | 04's config: the mailboxes it reads |
+| Cards: a label and the expiry month, never digits | the sheet, for the card to-do (16) |
+| `.env` values: keys, IDs, URLs | `.env` only, never a sheet or this repo |
+
+- **Ongoing, not once.** The first run asks everything. Later runs ask only what is new or stale:
+  "still using it?" per subscription every quarter, a card's new expiry month, a recurring charge
+  that matches no commitment.
+- **Where it runs: open.** Secrets must not pass through Telegram, so the `.env` part stays local
+  (a Claude Code command); the rest could be a Telegram dialog in 12.

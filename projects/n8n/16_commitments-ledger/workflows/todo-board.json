@@ -1,0 +1,385 @@
+{
+  "name": "todo-board",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Kanban view of the Tasks sheet\n\n### How it works\n1. The 🗂 Kanban button under the briefing calls it through menu-handler (agent `board`). It also works as a briefing plugin (`key: 'board'`).\n2. It reads the `Tasks` tab of the Billing_Ledger spreadsheet.\n3. It sorts every row into three columns by `status`: `open` is To do, `assigned` is Doing, and `done` stays under Done for seven days after `closed_at`.\n4. A bill whose `charge_date` is still ahead is left out until it can be acted on.\n5. `/board add <text>`, `/board doing <n>`, `/board done <n>` change a card; **Save Card** upserts it on `task_id`.\n6. It returns a Markdown reply, or a plain-text section when called as a plugin.\n\n### Setup steps\n- [ ] Select your Google Sheets credential and the Billing_Ledger document in **Get Tasks**\n- [ ] Add `board` to the menu-handler `Config` agents and a `briefing:board` button to the briefing keyboard\n- [ ] Add a card by typing a row into `Tasks`: `task_id`, `action`, `status` open",
+        "height": 420,
+        "width": 420
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -180
+      ],
+      "id": "c2000000-0000-4000-8000-000000000004",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c2000000-0000-4000-8000-000000000001",
+      "name": "Called"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_BILLING_LEDGER_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tasks",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "id": "c2000000-0000-4000-8000-000000000002",
+      "name": "Get Tasks",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Same sheet as upkeep-digest and commitments. Retries because the 07:00 briefing runs every plugin within a minute and Sheets answers 'too many requests'. Runs once: a caller may pass several items (card notices), and one read is the whole tab.",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CREDENTIAL_ID_GOOGLE_SHEETS",
+          "name": "Google Sheets OAuth"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// The Kanban: every Tasks row by status, a card's child rows listed under it. Behind the\n// briefing's 🗂 Kanban button (menu-handler agent 'board') and the /board command.\n//\n//   /board                          show the board, cards numbered, child rows n.m\n//   /board add <text>               new card in To do\n//   /board add <text> under <n>     new child row under card n\n//   /board doing <n>                card n to Doing\n//   /board done <n> or <n.m>        card or row done ✅ (done on a parent ticks all its rows)\n//   /board open <n.m>               row back to open\n//\n// A parent is ✅ only when every child row is; a tick never writes the parent itself.\n// A caller may pass `card: {parent_topic, parent_action, item, evidence, source}` (04's card\n// notices): the row lands under the open card whose `topic` matches, else under a new card.\n// A child's task_id is `<parent task_id>::<slug of its text>`. A notice joins the row whose\n// text contains the sender's first word, so a notice from Railway Corporation and\n// `/board add Railway under 1` are one row, never two. A finished card is reused for 90 days:\n// a late notice reopens it instead of building a second one.\n// Every write is the full board row copied from the sheet: nothing is blanked, and a rerun\n// never resets a tick. Save Card upserts on task_id, one item per write.\n\nconst DONE_DAYS = 7;   // how long a finished card stays visible\nconst PER_COL   = 8;   // longer columns say how many were left out\n\nconst called = $('Called').all().map((i) => i.json);   // a caller may pass several notices\nconst input = called[0] || {};\nconst today = String(input.date || $now.toFormat('yyyy-MM-dd')).slice(0, 10);\nconst since = new Date(Date.parse(today + 'T00:00:00Z') - DONE_DAYS * 864e5).toISOString().slice(0, 10);\n\nconst s  = (v) => String(v ?? '').trim();\nconst st = (r) => s(r.status).toLowerCase();\nconst rows = $('Get Tasks').all().map((i) => i.json).filter((r) => r && s(r.task_id));\nconst slug = (t) => s(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'card';\nconst key1 = (t) => slug(s(t).split(/[\\s,·]+/)[0]);   // \"Railway Corporation\" → railway\n\n// A bill that has not been charged yet is not a card yet.\nconst isLive = (r) => !s(r.charge_date) || s(r.charge_date).slice(0, 10) <= today;\nconst byDue  = (a, b) => (s(a.due_date) || '9').localeCompare(s(b.due_date) || '9')\n  || s(a.task_id).localeCompare(s(b.task_id));\nconst isTodo = (r) => !['assigned', 'done', 'wont_fix', 'cancelled'].includes(st(r));\nconst kids   = (r) => rows.filter((c) => s(c.parent_id) && s(c.parent_id) === s(r.task_id));\nconst tops   = () => rows.filter((r) => !s(r.parent_id));\n\n// A parent's column follows its rows: Done only when all are ticked.\nconst col = (r) => {\n  const k = kids(r);\n  if (k.length) {\n    if (k.every((c) => st(c) === 'done')) return 'done';\n    return st(r) === 'assigned' || k.some((c) => st(c) === 'done') ? 'doing' : 'todo';\n  }\n  if (st(r) === 'done') return 'done';\n  if (st(r) === 'assigned') return 'doing';\n  return isTodo(r) ? 'todo' : '';\n};\nconst closedAt = (r) => { const k = kids(r); return k.length ? k.map((c) => s(c.closed_at)).sort().pop() || '' : s(r.closed_at); };\n\n// Numbers follow the board as last shown: To do first, then Doing; child rows n.m.\nconst layout = () => {\n  const live  = tops().filter(isLive);\n  const todo  = live.filter((r) => col(r) === 'todo').sort(byDue);\n  const doing = live.filter((r) => col(r) === 'doing').sort(byDue);\n  const done  = live.filter((r) => col(r) === 'done' && closedAt(r).slice(0, 10) >= since);\n  const num = {}; let n = 0;\n  for (const r of [...todo, ...doing]) { num[++n] = r; kids(r).forEach((c, j) => { num[n + '.' + (j + 1)] = c; }); }\n  return { todo, doing, done, num };\n};\n\nconst card = (r) => {\n  const what = s(r.vendor) ? s(r.vendor) + ' · ' + s(r.action) : s(r.action) || s(r.task_id);\n  const due  = s(r.due_date) ? ' · due ' + s(r.due_date).slice(0, 10) : '';\n  return what + due;\n};\n\n// ---- writes -------------------------------------------------------------------\nconst writes = [];\nconst now  = $now.toISO();\nconst full = (r, over) => ({\n  task_id: s(r.task_id), parent_id: s(r.parent_id), topic: s(r.topic), action: s(r.action),\n  status: s(r.status) || 'open', assignee: s(r.assignee), assigned_at: s(r.assigned_at),\n  closed_at: s(r.closed_at), evidence: s(r.evidence), source: s(r.source), ...over });\nconst fresh = (task_id, action, over) => full({ task_id, action, status: 'open', source: 'board' }, over);\nconst put = (w) => {   // show the board as it will be after the write\n  const i = rows.findIndex((r) => s(r.task_id) === w.task_id);\n  if (i >= 0) rows[i] = { ...rows[i], ...w }; else rows.push(w);\n  writes.push(w);\n};\nconst tick = (r, on) => put(full(r, on\n  ? { status: 'done', assignee: s(r.assignee) || 'me', assigned_at: s(r.assigned_at) || now, closed_at: now }\n  : { status: 'open', closed_at: '' }));\nconst addRow = (p, text) => {   // typed by hand: the full text is the key\n  const id = s(p.task_id) + '::' + slug(text);\n  if (rows.some((r) => s(r.task_id) === id)) return 'already there';\n  put(fresh(id, s(text), { parent_id: s(p.task_id) }));\n  return 'added';\n};\nconst addNotice = (p, n) => {   // a notice: same first word = same row; it only gains a missing link\n  const k = kids(p);\n  if (s(n.evidence) && k.some((c) => s(c.evidence) === s(n.evidence))) return 'already there';\n  const words = (t) => s(t).toLowerCase().split(/[^a-z0-9]+/);   // \"Update Brave\" holds brave\n  const ex = k.find((c) => words(c.action).includes(key1(n.item)));\n  if (ex) {\n    if (s(n.evidence) && !s(ex.evidence)) { put(full(ex, { evidence: s(n.evidence) })); return 'linked'; }\n    return 'already there';\n  }\n  const name = s(n.item).split(',')[0].replace(/\\b(corporation|corp|inc|ltd|limited|llc|gmbh|ag)\\b\\.?/gi, '').trim() || s(n.item);\n  put(fresh(s(p.task_id) + '::' + key1(n.item), name, { parent_id: s(p.task_id), evidence: s(n.evidence), source: s(n.source) || 'board' }));\n  return 'added';\n};\n\n// ---- a caller's card notice (04) ----------------------------------------------\nlet note = '';\n// A card typed by hand before any notice is adopted when its text says the same thing.\nconst ADOPT = { 'card-expiry': /(card|karte|visa|mastercard|amex)[\\s\\S]*(expir|läuft|ablauf)|(expir|läuft|ablauf)[\\s\\S]*(card|karte|visa)/i };\nfor (const notice of called.map((c) => c.card).filter((n) => n && s(n.item) && s(n.parent_topic))) {\n  const topic = s(notice.parent_topic);\n  const cutoff = new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10);\n  let p = tops().filter((r) => s(r.topic) === topic).pop();   // the newest card with this topic\n  if (p && col(p) === 'done' && closedAt(p).slice(0, 10) < cutoff) p = null;   // last cycle's card\n  const adopt = ADOPT[topic] && !p && tops().filter((r) => col(r) && col(r) !== 'done' && ADOPT[topic].test(s(r.action))).pop();\n  if (adopt) {   // an open card typed by hand about the same thing becomes the card: no second one\n    put(full(adopt, { topic }));\n    p = rows.find((r) => s(r.task_id) === s(adopt.task_id));\n    addNotice(p, { item: 'New card arrived', source: 'board' });\n  } else if (!p) {\n    p = fresh('card::' + slug(topic) + '@' + today, s(notice.parent_action) || topic, { topic, source: s(notice.source) || 'board' });\n    put(p);\n    addNotice(p, { item: 'New card arrived', source: p.source });\n  }\n  note += (note ? '\\n' : '') + s(notice.item) + ': ' + addNotice(p, notice);\n}\n\n// ---- command ------------------------------------------------------------------\nconst cmd = s(input.text).match(/^(add|doing|done|open)\\s+(.+)$/i);\nif (cmd) {\n  const verb = cmd[1].toLowerCase();\n  const arg  = cmd[2].trim();\n  const L    = layout();\n  if (verb === 'add') {\n    const under = arg.match(/^(.+?)\\s+under\\s+(\\d+)$/i);\n    if (under) {\n      const p = L.num[under[2]];\n      note = !p || s(p.parent_id) ? 'No card ' + under[2] + '.'\n        : addRow(p, under[1]) === 'added' ? 'Added under ' + under[2] + ': ' + under[1] : 'Already there: ' + under[1];\n    } else {\n      put(fresh('card::' + slug(arg) + '@' + today, arg));\n      note = 'Added: ' + arg;\n    }\n  } else {\n    const r = L.num[arg];\n    const k = r ? kids(r) : [];\n    if (!r) {\n      note = 'No open card ' + arg + '.';\n    } else if (verb === 'doing') {\n      if (s(r.parent_id)) note = 'A row is ticked or not: /board done ' + arg + '.';\n      else { put(full(r, { status: 'assigned', assignee: s(r.assignee) || 'me', assigned_at: s(r.assigned_at) || now, closed_at: '' })); note = 'Doing: ' + card(r); }\n    } else if (k.length) {\n      if (verb === 'done') { k.filter((c) => st(c) !== 'done').forEach((c) => tick(c, true)); note = 'Done: ' + card(r) + ' (all ' + k.length + ' rows)'; }\n      else note = 'Open one row: /board open ' + arg + '.1';\n    } else {\n      tick(r, verb === 'done');\n      note = (verb === 'done' ? 'Done: ' : 'Open again: ') + card(r);\n    }\n  }\n}\n\n// ---- columns ------------------------------------------------------------------\nconst L = layout();\nconst num = {}; Object.entries(L.num).forEach(([n, r]) => { num[s(r.task_id)] = n; });\nconst lines = (r) => {\n  const k = kids(r);\n  const head = (num[s(r.task_id)] ? num[s(r.task_id)] + '. ' : '') + card(r)\n    + (k.length ? ' · ' + k.filter((c) => st(c) === 'done').length + '/' + k.length : '')\n    + (col(r) === 'done' ? ' ✅' : '');\n  if (col(r) === 'done') return head;   // a finished card folds its rows away\n  return head + k.map((c) => '\\n      ' + num[s(c.task_id)] + ' ' + s(c.action) + ' ' + (st(c) === 'done' ? '✅' : '☐')).join('');\n};\nconst columns = [['To do', L.todo], ['Doing', L.doing], ['Done', L.done]];\nconst blocks = columns\n  .filter(([, list]) => list.length)\n  .map(([heading, list]) => ({\n    heading: heading + ' (' + list.length + ')',\n    items: list.slice(0, PER_COL).map(lines).concat(list.length > PER_COL ? ['… +' + (list.length - PER_COL) + ' more'] : []),\n  }));\n\n// Briefing plugin call: key 'board', plain-text section, no commands.\nif (input.key === 'board') {\n  return [{ json: { key: 'board', icon: '🗂', title: 'BOARD', blocks, empty: 'No cards' } }];\n}\n\n// Menu call: Send Reply there parses Markdown, so entity characters are replaced.\nconst md = (t) => String(t).replace(/[*_`\\[]/g, '·');\nconst response = (note ? md(note) + '\\n\\n' : '') + '🗂 *Kanban*'\n  + (blocks.length\n    ? blocks.map((b) => '\\n\\n*' + md(b.heading) + '*' + b.items.map((i) => '\\n  ' + md(i)).join('')).join('')\n    : '\\n\\nNo cards')\n  + '\\n\\n/board add <text> · /board add <text> under <n> · /board doing <n> · /board done <n> or <n.m> · /board open <n.m>';\n// One item per write (Save Card runs per item); Return Reply answers once.\nreturn writes.length\n  ? writes.map((w) => ({ json: { response, write: w } }))\n  : [{ json: { response, write: null } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "c2000000-0000-4000-8000-000000000003",
+      "name": "Build Section"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2000000-0000-4000-8000-0000000000a1",
+              "leftValue": "={{ !!$json.write }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "c2000000-0000-4000-8000-000000000005",
+      "name": "Has Write"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_BILLING_LEDGER_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tasks",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "task_id"
+          ],
+          "value": {
+            "task_id": "={{ $json.write.task_id }}",
+            "action": "={{ $json.write.action }}",
+            "status": "={{ $json.write.status }}",
+            "assignee": "={{ $json.write.assignee }}",
+            "assigned_at": "={{ $json.write.assigned_at }}",
+            "closed_at": "={{ $json.write.closed_at }}",
+            "source": "={{ $json.write.source }}",
+            "parent_id": "={{ $json.write.parent_id }}",
+            "topic": "={{ $json.write.topic }}",
+            "evidence": "={{ $json.write.evidence }}"
+          },
+          "schema": [
+            {
+              "id": "task_id",
+              "displayName": "task_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "assignee",
+              "displayName": "assignee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "assigned_at",
+              "displayName": "assigned_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "closed_at",
+              "displayName": "closed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "parent_id",
+              "displayName": "parent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "evidence",
+              "displayName": "evidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        -100
+      ],
+      "id": "c2000000-0000-4000-8000-000000000006",
+      "name": "Save Card",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Upserts on task_id, one item per write. Writes only the ten board columns (task_id, parent_id, topic, action, status, assignee, assigned_at, closed_at, evidence, source); a commitment row keeps its vendor, amount and dates. Needs parent_id and topic as headers in Tasks.",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CREDENTIAL_ID_GOOGLE_SHEETS",
+          "name": "Google Sheets OAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2000000-0000-4000-8000-0000000000a2",
+              "name": "response",
+              "value": "={{ $('Build Section').first().json.response }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        0
+      ],
+      "id": "c2000000-0000-4000-8000-000000000007",
+      "name": "Return Reply",
+      "notes": "Both branches end here and it runs once, so the caller always gets one item: the reply, or the briefing section untouched (Build Section may emit one item per write).",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "content": "## Save a changed card\nA /board command returns a write. It is upserted on task_id, then both branches return the reply.",
+        "height": 340,
+        "width": 620,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -180
+      ],
+      "id": "c2000000-0000-4000-8000-000000000008",
+      "name": "Sticky Note1"
+    }
+  ],
+  "connections": {
+    "Called": {
+      "main": [
+        [
+          {
+            "node": "Get Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tasks": {
+      "main": [
+        [
+          {
+            "node": "Build Section",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Section": {
+      "main": [
+        [
+          {
+            "node": "Has Write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Write": {
+      "main": [
+        [
+          {
+            "node": "Save Card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Card": {
+      "main": [
+        [
+          {
+            "node": "Return Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Zurich",
+    "saveDataSuccessExecution": "none",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID"
+  }
+}
