@@ -37,8 +37,8 @@ this workflow keeps the newest in its static data. Nothing is written to a sheet
 ```
 
 `health` is one entry per probe the box runs, named by the box (`backend:…`, `signin:…`).
-`state` is `held` or `broken`, `since` when it broke (or `null`), `fix` what to do, in the box's
-own words. Nothing here knows a probe by name. A trail without `health` reads as all held.
+`state` is `held`, `broken` or `unverified` (never read yet), `since` when it broke (or `null`),
+`fix` what to do, in the box's own words. Nothing here knows a probe by name. A trail without `health` reads as all held.
 
 `at` is UTC. `campaign` and `dataset` are set on a command; `dataset` is blank once its campaign
 is deleted. `by` names a delegate who acted in the account's workspace. `device` is `phone`,
@@ -84,6 +84,13 @@ restart`. `held`, an empty `health` or none at all prints nothing.
 stopping, and the app's public health URL failing. One Telegram line when either changes, never
 a repeat. A probe's change is not sent from here: the box records it on its ledger and its admin
 bot Telegrams it once, so this workflow only lists what is still broken, in the briefing.
+
+**A send arriving says the box talks, never that it is well.** The trail's `verdict`
+(`{ "state": "held" | "broken" | "unverified", "said": "broken: backend:termnorm:local", … }`) is
+the box's one standing over every probe, and `Box back` prints it: `🟢 Box back · the app is
+talking again · every check holds` only on `held`, `🟠 Box back, not well · broken: …` on
+`broken`, `🟡 Box back · …` otherwise; a send with no `verdict` reads `🟡 Box back · the box
+told no verdict`, never green.
 
 **Unreadable accounts are an alert** (top of the briefing): `App: activity of N accounts
 unreadable`, then who, then why. Each `unreadable` entry should be an object
